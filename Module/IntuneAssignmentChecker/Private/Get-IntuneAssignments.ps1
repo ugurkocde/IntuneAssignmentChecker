@@ -21,6 +21,8 @@ function Get-IntuneAssignments {
 
     # Determine the correct assignments URI based on EntityType
     $actualAssignmentsUri = $null
+    # Response property that holds the assignments (an expanded entity uses its navigation name)
+    $assignmentsProperty = 'value'
     # $isResolvedAppProtectionPolicy = $false # Flag if we resolved a generic App Protection Policy. Not strictly needed with current logic.
 
     if ($EntityType -eq "deviceAppManagement/managedAppPolicies") {
@@ -60,6 +62,13 @@ function Get-IntuneAssignments {
         # Windows Update workloads expose assignments on the documented resource path.
         $actualAssignmentsUri = "$script:GraphEndpoint/beta/deviceManagement/$EntityType/$EntityId/assignments"
     }
+    elseif ($EntityType -eq "deviceShellScripts") {
+        # macOS shell scripts return HTTP 400 for the documented /assignments path, in both URI
+        # forms. Expanding assignments on the script returns the same assignment objects, including
+        # exclusions, which the legacy /groupAssignments list does not mark.
+        $actualAssignmentsUri = "$script:GraphEndpoint/beta/deviceManagement/deviceShellScripts/${EntityId}?`$expand=assignments"
+        $assignmentsProperty = 'assignments'
+    }
     else {
         # General device management entities
         $actualAssignmentsUri = "$script:GraphEndpoint/beta/deviceManagement/$EntityType('$EntityId')/assignments"
@@ -73,7 +82,7 @@ function Get-IntuneAssignments {
 
     $assignmentsToReturn = [System.Collections.ArrayList]::new()
     try {
-        $allAssignmentsForEntity = @((Invoke-IACGraphRequest -Uri $actualAssignmentsUri -Method Get).value)
+        $allAssignmentsForEntity = @((Invoke-IACGraphRequest -Uri $actualAssignmentsUri -Method Get).$assignmentsProperty)
 
         # Ensure $allAssignmentsForEntity is not null before trying to iterate
         $assignmentList = if ($allAssignmentsForEntity) { $allAssignmentsForEntity } else { @() }
