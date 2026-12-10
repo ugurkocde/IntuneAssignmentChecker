@@ -49,6 +49,8 @@
             IconUri      = ''
             ReleaseNotes = @'
 Unreleased:
+- Skip CSV exports with zero results without creating a file.
+
 Security:
 - Neutralize spreadsheet formula prefixes (including line-feed and full-width characters) in CSV, Excel, comparison and HTML exports; HTML table export buttons now escape formulas.
 - URL-encode group and device name OData filters in lookups and comparisons.

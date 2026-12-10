@@ -9,6 +9,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'ConvertTo-IACCsvSafeValue.ps1')
     . (Join-Path $modulePrivate 'ConvertTo-IACConsoleSafeText.ps1')
     . (Join-Path $modulePrivate 'Export-PolicyData.ps1')
+    . (Join-Path $modulePrivate 'Export-ResultsIfRequested.ps1')
     . (Join-Path $modulePrivate 'Get-DeviceInfo.ps1')
     . (Join-Path $modulePrivate 'Get-AssignmentFailures.ps1')
     . (Join-Path $modulePrivate 'Get-IntentTemplateFamilyLookup.ps1')
@@ -67,6 +68,27 @@ Describe 'Spreadsheet formula neutralization' {
     It 'emits the escapeExcelFormulae option for the Excel and CSV browser buttons' {
         $script:htmlExportText | Should -Match "\{ extend: 'excelHtml5', escapeExcelFormulae: true \}"
         $script:htmlExportText | Should -Match "\{ extend: 'csvHtml5', escapeExcelFormulae: true \}"
+    }
+}
+
+Describe 'Empty CSV exports' {
+    BeforeEach {
+        Mock Write-Host {}
+        $rows = [System.Collections.ArrayList]::new()
+        $path = Join-Path $TestDrive 'empty.csv'
+    }
+
+    It 'skips exporting an empty result without creating a file' {
+        { Export-PolicyData -ExportData $rows -FilePath $path } | Should -Not -Throw
+
+        Test-Path -LiteralPath $path | Should -BeFalse
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -eq 'No results to export.' }
+    }
+
+    It 'accepts an empty result through an explicit CSV export request' {
+        { Export-ResultsIfRequested -ExportData $rows -ExportToCSV -CustomExportPath $path } | Should -Not -Throw
+
+        Test-Path -LiteralPath $path | Should -BeFalse
     }
 }
 

@@ -2,6 +2,7 @@ function Export-PolicyData {
     [CmdletBinding()]
     param (
         [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
         [System.Collections.ArrayList]$ExportData,
         [Parameter(Mandatory = $true)]
         [string]$FilePath
@@ -15,6 +16,11 @@ function Export-PolicyData {
             }
             [PSCustomObject]$safe
         })
+
+    if ($safeRows.Count -eq 0) {
+        Write-Host "No results to export." -ForegroundColor Yellow
+        return
+    }
 
     $extension = [System.IO.Path]::GetExtension($FilePath).ToLower()
 

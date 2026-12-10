@@ -292,10 +292,15 @@ Describe 'Get-IntuneGroupAssignment' {
     }
 
     It 'URL-encodes the group name OData filter' {
+        Mock Read-Host { 'n' }
+
         Get-IntuneGroupAssignment -GroupNames "A&B#C+D'E" | Out-Null
 
         $expected = [uri]::EscapeDataString("displayName eq 'A&B#C+D''E'")
         Should -Invoke Invoke-IACGraphRequest -ParameterFilter { $Uri -like "*/beta/groups?`$filter=$expected&*" }
+        Should -Invoke Read-Host -Exactly 1 -ParameterFilter {
+            $Prompt -eq 'Include assignments inherited from parent groups? (y/n)'
+        }
     }
 
     It 'attributes every policy row in a multi-group export to its source group' {
