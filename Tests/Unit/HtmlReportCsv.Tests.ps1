@@ -304,7 +304,7 @@ Describe 'HTML report CSV companion' {
     Context 'Date suffix in report file names' {
         BeforeEach {
             # Fixed date for the file-name suffix; other Get-Date calls (report header) stay real.
-            Mock Get-Date { Microsoft.PowerShell.Utility\Get-Date @PSBoundParameters }
+            Mock Get-Date { if ($Format) { [datetime]::Now.ToString($Format) } else { [datetime]::Now } }
             Mock Get-Date { '20260827' } -ParameterFilter { $Format -eq 'yyyyMMdd' }
         }
 
