@@ -1,6 +1,6 @@
 @{
     RootModule        = 'IntuneAssignmentChecker.psm1'
-    ModuleVersion     = '4.4.0'
+    ModuleVersion     = '4.5.0'
     GUID              = 'c6e25ec6-5787-45ef-95af-8abeb8a17daf'
     Author            = 'Ugur Koc'
     CompanyName       = 'Community'
@@ -50,7 +50,7 @@
             ProjectUri   = 'https://github.com/ugurkocde/IntuneAssignmentChecker'
             IconUri      = ''
             ReleaseNotes = @'
-Unreleased:
+Version 4.5.0:
 - Cover Intune Properties Catalog (inventory) policies across user, group, device, all-policies, search, unassigned, effective, snapshot, CSV and HTML results (issue #146).
 - Suppress permission warnings when scanning unavailable optional categories such as Properties Catalog.
 - Skip CSV exports with zero results without creating a file.
@@ -58,6 +58,7 @@ Unreleased:
 - Add Get-IntuneScopeTagReport (menu option 17, -ShowScopeTagReport) to list every scope tag with item counts and every item with a deleted, missing, or specific scope tag, with -ScopeTagStatus filtering, CSV export, PassThru, and a Scope Tags section in the HTML report (issue #147).
 - Detect PowerShell ConstrainedLanguage mode at import and stop with a clear message explaining how to allow the module through App Control/AppLocker; document the limitation in the README (issue #148).
 - Add Search-IntuneSettingDeep (menu option 18 and -SearchSettingDeep) to search configured setting names and values across policy families (PR #149 by @omniwolf).
+- Include macOS shell scripts in group, all-policies, and policy search results, with the category platform shown in console tables (PR #150 by @omniwolf).
 - Include unassigned policies in HTML reports when Microsoft Graph returns an empty assignment list.
 - Exit the assignment checker when the user cancels connection setup, even if a Graph session already exists.
 
