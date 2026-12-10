@@ -88,6 +88,7 @@ IntuneAssignmentChecker
 - 🧩 Imported Administrative Template coverage across assignment checks, search, CSV exports, and HTML reports
 - 🔄 Windows Update for Business coverage for Feature Update, Quality Update, and Driver Update profiles plus Quality Update policies
 - 👥 First-class Microsoft 365 group recognition with group type, membership mode, and mail address in group assignment checks and exports
+- 🏷️ Report every scope tag with item counts, plus items with deleted, missing, or specific scope tags, with `Get-IntuneScopeTagReport` and a Scope Tags section in the HTML report
 - 📈 Interactive HTML reports with charts and filterable tables
 
 ## 🎥 Demo
@@ -129,7 +130,7 @@ Your Entra ID application registration needs these permissions:
 | DeviceManagementManagedDevices.Read.All | Application | Read Microsoft Intune devices |
 | DeviceManagementScripts.Read.All | Application | Read device management and health scripts |
 | CloudPC.Read.All | Application | Read Windows 365 Cloud PC provisioning policies and settings |
-| DeviceManagementRBAC.Read.All | Application | Read role scope tags for scope tag display and filtering |
+| DeviceManagementRBAC.Read.All | Application | Read role scope tags for scope tag display and filtering, and required for the scope tag report |
 
 For interactive authentication, IntuneAssignmentChecker automatically requests the delegated versions of these permissions during sign-in. Administrator consent is still required.
 
@@ -406,6 +407,15 @@ $effective = Get-IntuneEffectiveAssignment -UserPrincipalName 'user@contoso.com'
     -DeviceName 'Laptop123' -PassThru -ExportPath 'C:\Temp\EffectiveAssignments.csv'
 $effective | Where-Object EffectiveState -in 'Excluded', 'Unknown'
 
+# List every scope tag with item counts, then all items with a deleted or missing scope tag
+Get-IntuneScopeTagReport -ScopeTagStatus Issues
+
+# List all items that carry the "Finance" scope tag and export them to CSV
+Get-IntuneScopeTagReport -ScopeTagFilter 'Finance' -ExportToCSV -ExportPath 'C:\Temp\IntuneScopeTagReport.csv'
+
+# The same report from the menu entry point, limited to items that reference a deleted scope tag
+Invoke-IntuneAssignmentChecker -ShowScopeTagReport -ScopeTagStatus Deleted
+
 # Capture the tenant assignment baseline as deterministic, schema-versioned JSON
 Export-IntuneAssignmentSnapshot -Path 'C:\IntuneSnapshots\assignments.json' -Force
 
@@ -527,6 +537,7 @@ Available cmdlets:
 | `Get-IntuneAllDevicesAssignment`   | Show all 'All Devices' assignments                                    |
 | `New-IntuneHTMLReport`             | Generate interactive HTML and flat CSV companion reports              |
 | `Get-IntuneUnassignedPolicy`       | Show policies without assignments                                     |
+| `Get-IntuneScopeTagReport`         | List scope tags with item counts and items with deleted, missing, or specific scope tags |
 | `Get-IntuneEmptyGroup`             | Check for empty groups used in assignments                            |
 | `Get-IntuneFailedAssignment`       | Show all failed policy assignments                                    |
 | `Compare-IntuneGroupAssignment`    | Compare assignments between two or more groups                        |
@@ -546,6 +557,17 @@ Common parameters on assignment cmdlets:
 | `-ExportPath`            | Path to export the CSV file                                |
 | `-ScopeTagFilter`        | Filter results by scope tag name                           |
 | `-PassThru`              | Return `IntuneAssignmentChecker.AssignmentRecord` objects  |
+
+Parameters of `Get-IntuneScopeTagReport` (also available on `Invoke-IntuneAssignmentChecker`, which opens this report with `-ShowScopeTagReport`):
+
+| Parameter                | Description                                                |
+| ------------------------ | ---------------------------------------------------------- |
+| `-ScopeTagStatus`        | Which items to list: `All` (default), `Issues` (deleted or missing scope tags), `Deleted`, or `Missing` |
+| `-ScopeTagFilter`        | Only items that carry the scope tag with this name (case-insensitive) |
+| `-ExportToCSV`, `-ExportPath` | Export the listed rows to CSV (default file name `IntuneScopeTagReport.csv`) |
+| `-PassThru`              | Return one object per item with `Category`, `Name`, `ID`, `ScopeTags`, `ScopeTagIds`, `Status`, and `Note` |
+
+Each item has the status `OK`, `DeletedScopeTag` (a scope tag ID that no longer exists, shown as `Deleted (id: N)`), `NoScopeTag` (no scope tag, confirmed with a single-item lookup), or `NotSupported` (the item type does not expose scope tags). The report reads item metadata only, makes no per-item assignment calls, and requires the `DeviceManagementRBAC.Read.All` permission. It stops with an error when the scope tag list cannot be read, because otherwise every custom scope tag would look deleted.
 
 Common parameters on `Connect-IntuneAssignmentChecker`:
 
@@ -658,6 +680,13 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
     - Search 17,000+ setting definitions across Settings Catalog and Endpoint Security policies
     - Shows which policies configure a given setting and the configured value
     - Supports abbreviation expansion and fuzzy matching
+
+17. **Scope Tag Report (deleted, missing, or specific scope tags)**
+
+    - Lists every scope tag with its item count, including tags without items
+    - Finds items that reference a deleted scope tag or have no scope tag, and items that carry a specific scope tag
+    - Prompts for a status filter and an optional scope tag name; also available as `-ShowScopeTagReport` with `-ScopeTagStatus` and `-ScopeTagFilter`
+    - Supports CSV export; the HTML report also gets a Scope Tags section
 
 ### 🛠️ System Options
 

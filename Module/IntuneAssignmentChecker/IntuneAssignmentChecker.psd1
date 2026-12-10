@@ -23,6 +23,7 @@
         'Get-IntuneAllDevicesAssignment'
         'New-IntuneHTMLReport'
         'Get-IntuneUnassignedPolicy'
+        'Get-IntuneScopeTagReport'
         'Get-IntuneEmptyGroup'
         'Compare-IntuneGroupAssignment'
         'Get-IntuneFailedAssignment'
@@ -48,6 +49,9 @@
             ProjectUri   = 'https://github.com/ugurkocde/IntuneAssignmentChecker'
             IconUri      = ''
             ReleaseNotes = @'
+Unreleased:
+- Add Get-IntuneScopeTagReport (menu option 17, -ShowScopeTagReport) to list every scope tag with item counts and every item with a deleted, missing, or specific scope tag, with -ScopeTagStatus filtering, CSV export, PassThru, and a Scope Tags section in the HTML report (issue #147).
+
 Version 4.4.0:
 - Centralize every Microsoft Graph call behind a beta-only transport with automatic paging, bounded retry/backoff, nextLink validation, and structured error metadata (issue #136).
 - Add schema-versioned IntuneAssignmentChecker.AssignmentRecord objects and non-interactive -PassThru output to the primary assignment and policy-search cmdlets (issue #137).

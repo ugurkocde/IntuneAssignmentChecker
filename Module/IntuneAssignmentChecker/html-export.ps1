@@ -536,6 +536,19 @@ function Export-HTMLReport {
                 ]
             });
 
+            // Scope Tags tab: its own tables, not affected by the policy filters above
+            jQuery('.scope-tag-issue-table').DataTable({
+                dom: 'Blfrtip',
+                buttons: [
+                    'copyHtml5',
+                    'excelHtml5',
+                    'csvHtml5'
+                ],
+                pageLength: 10,
+                lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
+                ordering: false
+            });
+
             // Helper: find column index by header text
             function findColumnIndex(dataTable, headerText) {
                 return dataTable.columns().header().toArray().findIndex(function(h) {
@@ -1211,6 +1224,81 @@ function Export-HTMLReport {
 "@
         }
     }
+
+    # Scope Tags tab: unique tag summary and the items with a deleted or missing scope
+    # tag. It uses the same classification as Get-IntuneScopeTagReport and is kept out of
+    # $categories so the policy filters and the CSV companion schema are unaffected.
+    $encode = { param($Value) [System.Net.WebUtility]::HtmlEncode("$Value") }
+    $scopeTagBody = ''
+    try {
+        $scopeTagInventory = Get-IACScopeTagInventory
+        $issueRows = @($scopeTagInventory.Rows | Where-Object { $_.Status -in @('DeletedScopeTag', 'NoScopeTag') })
+
+        $scopeTagBody += "<h5>Scope Tag Summary</h5>
+        <table class='table table-striped'>
+            <thead><tr><th>Scope Tag</th><th>ID</th><th>Items</th></tr></thead>
+            <tbody>
+                $(@($scopeTagInventory.Tags | ForEach-Object { "<tr><td>$(& $encode $_.Name)</td><td>$(& $encode $_.Id)</td><td>$(& $encode $_.ItemCount)</td></tr>" }) -join "`n")
+                $(@($scopeTagInventory.DeletedTags | ForEach-Object { "<tr><td><span class='badge badge-none'>Deleted</span> $(& $encode ('Deleted (id: ' + $_.Id + ')'))</td><td>$(& $encode $_.Id)</td><td>$(& $encode $_.ItemCount)</td></tr>" }) -join "`n")
+                <tr><td><span class='badge badge-group'>No scope tag</span></td><td></td><td>$(& $encode $scopeTagInventory.NoScopeTagCount)</td></tr>
+            </tbody>
+        </table>"
+        if ($scopeTagInventory.NotSupportedCount -gt 0) {
+            $scopeTagBody += "<p class='text-muted small'>$(& $encode $scopeTagInventory.NotSupportedCount) item(s) of types that do not support scope tags are not listed.</p>"
+        }
+        foreach ($inventoryError in @($scopeTagInventory.Errors)) {
+            $scopeTagBody += "<div class='alert alert-warning' role='alert'>Category $(& $encode $inventoryError.DisplayName) could not be read, so its items are missing from this tab: $(& $encode $inventoryError.Message)</div>"
+        }
+
+        $issueTableRows = @($issueRows | ForEach-Object {
+                $statusBadge = if ($_.Status -eq 'DeletedScopeTag') { 'badge-none' } else { 'badge-group' }
+                "<tr>
+                    <td>$(& $encode $_.Category)</td>
+                    <td>$(& $encode $_.Name)</td>
+                    <td>$(& $encode $_.ID)</td>
+                    <td>$(& $encode $_.ScopeTags)</td>
+                    <td><span class='badge $statusBadge'>$(& $encode $_.Status)</span></td>
+                    <td>$(& $encode $_.Note)</td>
+                </tr>"
+            })
+        $scopeTagBody += "<h5 class='mt-4'>Items with Deleted or Missing Scope Tags ($($issueRows.Count))</h5>
+        <table class='table table-striped scope-tag-issue-table'>
+            <thead>
+                <tr><th>Category</th><th>Name</th><th>ID</th><th>Scope Tags</th><th>Status</th><th>Note</th></tr>
+            </thead>
+            <tbody>
+                $($issueTableRows -join "`n")
+            </tbody>
+        </table>"
+    }
+    catch {
+        Write-Warning "Scope tag section unavailable: $($_.Exception.Message)"
+        $scopeTagBody = "<div class='alert alert-warning' role='alert'>The scope tag section could not be generated: $(& $encode $_.Exception.Message)</div>"
+    }
+    $tabHeaders += @"
+<li class='nav-item' role='presentation'>
+    <button class='nav-link'
+            id='scopetags-tab'
+            data-bs-toggle='tab'
+            data-bs-target='#scopetags'
+            type='button'
+            role='tab'
+            aria-controls='scopetags'
+            aria-selected='false'>
+        Scope Tags
+    </button>
+</li>
+"@
+    $tabContent += @"
+<div class='tab-pane fade'
+     id='scopetags'
+     role='tabpanel'
+     aria-labelledby='scopetags-tab'>
+    <div class='table-container'>
+        $scopeTagBody
+    </div>
+</div>
+"@
 
     # Summary cards
     $summaryCards = @"

@@ -106,6 +106,13 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Show all policies that would apply to a User on a specific Device")]
         [switch]$CheckUserAndDevice,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Report items by scope tag, including deleted and missing scope tags")]
+        [switch]$ShowScopeTagReport,
+
+        [Parameter(Mandatory = $false, HelpMessage = "Scope tag report: which items to list (All, Issues, Deleted, Missing)")]
+        [ValidateSet("All", "Issues", "Deleted", "Missing")]
+        [string]$ScopeTagStatus,
+
         # ── Common output options ─────────────────────────────────────────
         [Parameter(Mandatory = $false, HelpMessage = "Export results to CSV")]
         [switch]$ExportToCSV,
@@ -146,6 +153,7 @@ function Invoke-IntuneAssignmentChecker {
     elseif ($SearchPolicy)             { $parameterMode = $true; $selectedOption = '14' }
     elseif ($SearchSetting)            { $parameterMode = $true; $selectedOption = '15' }
     elseif ($CheckUserAndDevice)       { $parameterMode = $true; $selectedOption = '16' }
+    elseif ($ShowScopeTagReport)       { $parameterMode = $true; $selectedOption = '17' }
 
     # Any report output option implies GenerateHTMLReport.
     if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport)) {
@@ -292,6 +300,18 @@ function Invoke-IntuneAssignmentChecker {
                     -ExportPath $ExportPath `
                     -ScopeTagFilter $ScopeTagFilter
             }
+            '17' {
+                # -ScopeTagStatus is only passed when supplied, so the interactive menu can prompt for it.
+                $scopeTagReportParams = @{
+                    ExportToCSV    = $ExportToCSV
+                    ExportPath     = $ExportPath
+                    ScopeTagFilter = $ScopeTagFilter
+                }
+                if ($PSBoundParameters.ContainsKey('ScopeTagStatus')) {
+                    $scopeTagReportParams['ScopeTagStatus'] = $ScopeTagStatus
+                }
+                Get-IntuneScopeTagReport @scopeTagReportParams
+            }
             {$_ -eq 'T' -or $_ -eq 't'} {
                 Switch-Tenant
             }
@@ -314,7 +334,7 @@ function Invoke-IntuneAssignmentChecker {
                 Start-Process "https://github.com/ugurkocde/IntuneAssignmentChecker"
             }
             default {
-                Write-Host "Invalid choice, please select 1-16, T, 98, 99, or 0." -ForegroundColor Red
+                Write-Host "Invalid choice, please select 1-17, T, 98, 99, or 0." -ForegroundColor Red
             }
         }
 
