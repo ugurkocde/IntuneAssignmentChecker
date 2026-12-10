@@ -24,6 +24,8 @@ function Connect-IntuneAssignmentChecker {
         [string]$Environment = "Global"
     )
 
+    $script:ConnectionSetupIncomplete = $true
+
     # ── Banner ────────────────────────────────────────────────────────────
     $localVersion = if ($MyInvocation.MyCommand.Module) {
         $MyInvocation.MyCommand.Module.Version.ToString()
@@ -266,4 +268,5 @@ function Connect-IntuneAssignmentChecker {
 
     # ── Initialize assignment filter lookup ───────────────────────────────
     $script:AssignmentFilterLookup = Get-AssignmentFilterLookup
+    $script:ConnectionSetupIncomplete = $false
 }

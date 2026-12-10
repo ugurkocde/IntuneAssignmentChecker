@@ -6,6 +6,7 @@ function Get-HtmlAssignmentInfo {
     param (
         [Parameter(Mandatory = $true)]
         [AllowNull()]
+        [AllowEmptyCollection()]
         [array]$Assignments
     )
 
