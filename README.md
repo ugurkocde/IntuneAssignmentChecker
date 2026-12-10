@@ -370,6 +370,9 @@ New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -CSVR
 # Preserve the previous HTML-only behavior when no CSV is wanted
 New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -NoCSVReport
 
+# Keep historical reports: IntuneAssignmentReport_yyyyMMdd.html (and .csv)
+New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -AppendDateToFileName
+
 # Simulate what policies a user would receive if added to a group
 Test-IntuneGroupMembership -UserPrincipalNames "user@contoso.com" -SimulateTargetGroup "Marketing Team"
 
@@ -501,7 +504,10 @@ automation. `-CSVReportPath` accepts either a `.csv` file or a directory; when a
 directory is supplied, the HTML report's base name is reused. Missing values are
 exported as empty fields, while the absence of an assignment filter is represented
 consistently as `None`. Values beginning with spreadsheet formula prefixes are
-escaped with a leading apostrophe. Use `-NoCSVReport` for HTML-only output.
+escaped with a leading apostrophe. Use `-NoCSVReport` for HTML-only output. Add
+`-AppendDateToFileName` to insert the local date (`_yyyyMMdd`) before the HTML file
+extension, for example `IntuneAssignmentReport_20260827.html`; the derived CSV
+companion follows, while an explicit `.csv` path is used as given.
 
 `Test-IntuneAssignmentFilter` reads the managed device from the Microsoft Graph
 beta `managedDevices` endpoint and returns an

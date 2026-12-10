@@ -48,6 +48,9 @@
             ProjectUri   = 'https://github.com/ugurkocde/IntuneAssignmentChecker'
             IconUri      = ''
             ReleaseNotes = @'
+Unreleased:
+- Add -AppendDateToFileName to New-IntuneHTMLReport and Invoke-IntuneAssignmentChecker to append _yyyyMMdd to the HTML report (and derived CSV) file name (issue #145).
+
 Version 4.4.0:
 - Centralize every Microsoft Graph call behind a beta-only transport with automatic paging, bounded retry/backoff, nextLink validation, and structured error metadata (issue #136).
 - Add schema-versioned IntuneAssignmentChecker.AssignmentRecord objects and non-interactive -PassThru output to the primary assignment and policy-search cmdlets (issue #137).
