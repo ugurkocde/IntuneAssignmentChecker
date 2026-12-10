@@ -83,21 +83,21 @@ function Get-IntuneDeviceAssignment {
 
         # Display each policy in table format
         foreach ($policy in $Policies) {
-            $name = & $GetName $policy
+            $name = ConvertTo-IACConsoleSafeText (& $GetName $policy)
 
             if ($name.Length -gt 42) {
                 $name = $name.Substring(0, 39) + "..."
             }
 
-            $scopeTags = Get-ScopeTagNames -ScopeTagIds $policy.roleScopeTagIds -ScopeTagLookup $script:ScopeTagLookup
+            $scopeTags = ConvertTo-IACConsoleSafeText (Get-ScopeTagNames -ScopeTagIds $policy.roleScopeTagIds -ScopeTagLookup $script:ScopeTagLookup)
             if ($scopeTags.Length -gt 17) { $scopeTags = $scopeTags.Substring(0, 14) + "..." }
 
-            $id = $policy.id
+            $id = ConvertTo-IACConsoleSafeText $policy.id
             if ($id.Length -gt 32) {
                 $id = $id.Substring(0, 29) + "..."
             }
 
-            $assignment = if ($policy.AssignmentReason) { $policy.AssignmentReason } else { "No Assignment" }
+            $assignment = ConvertTo-IACConsoleSafeText $(if ($policy.AssignmentReason) { $policy.AssignmentReason } else { "No Assignment" })
             if ($assignment.Length -gt 27) {
                 $assignment = $assignment.Substring(0, 24) + "..."
             }

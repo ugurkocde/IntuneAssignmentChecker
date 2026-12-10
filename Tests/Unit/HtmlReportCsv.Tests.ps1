@@ -110,6 +110,26 @@ Describe 'HTML report CSV companion' {
         $row.AssignmentType | Should -BeExactly 'All Devices'
     }
 
+    It 'inserts tenant text literally and keeps the Excel and CSV buttons escaping formulas' {
+        $name = ('$_', '$&', '$`', "$'") -join ' '
+        Mock Get-IntuneEntities {
+            if ($EntityType -eq 'deviceConfigurations') {
+                return @([PSCustomObject]@{ id = 'cfg-1'; displayName = $name; roleScopeTagIds = @('0'); '@odata.type' = '#microsoft.graph.windows10GeneralConfiguration' })
+            }
+            @()
+        }
+        $htmlPath = Join-Path $TestDrive 'literal/report.html'
+        New-Item -ItemType Directory -Path (Split-Path $htmlPath -Parent) -Force | Out-Null
+
+        Export-HTMLReport -FilePath $htmlPath -SkipCSVReport
+
+        $html = Get-Content -LiteralPath $htmlPath -Raw
+        $html.Contains([System.Net.WebUtility]::HtmlEncode($name)) | Should -BeTrue
+        ([regex]::Matches($html, '</html>')).Count | Should -Be 1
+        $html | Should -Match "\{ extend: 'excelHtml5', escapeExcelFormulae: true \}"
+        $html | Should -Match "\{ extend: 'csvHtml5', escapeExcelFormulae: true \}"
+    }
+
     It 'uses the HTML base path for the CSV companion by default' {
         $htmlPath = Join-Path $TestDrive 'default/report.html'
         $expectedCsvPath = Join-Path $TestDrive 'default/report.csv'
