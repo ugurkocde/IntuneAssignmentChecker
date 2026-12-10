@@ -23,6 +23,7 @@
         'Get-IntuneAllDevicesAssignment'
         'New-IntuneHTMLReport'
         'Get-IntuneUnassignedPolicy'
+        'Get-IntuneScopeTagReport'
         'Get-IntuneEmptyGroup'
         'Compare-IntuneGroupAssignment'
         'Get-IntuneFailedAssignment'
@@ -53,6 +54,7 @@ Unreleased:
 - Suppress permission warnings when scanning unavailable optional categories such as Properties Catalog.
 - Skip CSV exports with zero results without creating a file.
 - Add -AppendDateToFileName to New-IntuneHTMLReport and Invoke-IntuneAssignmentChecker to append _yyyyMMdd to the HTML report (and derived CSV) file name (issue #145).
+- Add Get-IntuneScopeTagReport (menu option 17, -ShowScopeTagReport) to list every scope tag with item counts and every item with a deleted, missing, or specific scope tag, with -ScopeTagStatus filtering, CSV export, PassThru, and a Scope Tags section in the HTML report (issue #147).
 
 Security:
 - Neutralize spreadsheet formula prefixes (including line-feed and full-width characters) in CSV, Excel, comparison and HTML exports; HTML table export buttons now escape formulas.

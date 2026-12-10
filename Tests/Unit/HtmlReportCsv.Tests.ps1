@@ -7,6 +7,11 @@ BeforeAll {
 
     . (Join-Path $modulePrivate 'Get-PolicyPlatform.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'Test-ImportedAdministrativeTemplate.ps1')
+    . (Join-Path $modulePrivate 'Get-IACNoAssignmentPlaceholder.ps1')
+    . (Join-Path $modulePrivate 'Get-IntuneCategoryDefinition.ps1')
+    . (Join-Path $modulePrivate 'Invoke-IntuneCategoryScan.ps1')
+    . (Join-Path $modulePrivate 'Get-IACScopeTagInventory.ps1')
     . (Join-Path $moduleRoot 'html-export.ps1')
     . (Join-Path $moduleRoot 'Public/New-IntuneHTMLReport.ps1')
     . (Join-Path $moduleRoot 'Public/Invoke-IntuneAssignmentChecker.ps1')
@@ -308,7 +313,7 @@ Describe 'HTML report CSV companion' {
         $row[0].Category | Should -BeExactly 'Required Applications'
         $row[0].Platform | Should -BeExactly 'iOS/iPadOS'
         Should -Invoke Invoke-IACGraphRequest -Exactly 1 -ParameterFilter {
-            $Uri -like '*deviceAppManagement/mobileApps?*' -and $Uri -like '*$select=id,displayName,roleScopeTagIds*'
+            $Uri -like '*deviceAppManagement/mobileApps?*isAssigned*' -and $Uri -like '*$select=id,displayName,roleScopeTagIds*'
         }
     }
 
