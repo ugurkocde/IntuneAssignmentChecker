@@ -12,7 +12,7 @@ function Show-CategoryResultTable {
         Section title shown in the header block.
     .PARAMETER Items
         Items to render. Each item is expected to expose id, roleScopeTagIds and
-        (optionally) AssignmentReason.
+        (optionally) AssignmentReason and CategoryPlatform.
     .PARAMETER GetName
         Resolves the display name for one item. Defaults to displayName, then name,
         then "Unnamed Profile".
@@ -69,20 +69,21 @@ function Show-CategoryResultTable {
 
     # Display each item
     foreach ($item in $Items) {
-        $name = & $GetName $item
+        $name = ConvertTo-IACConsoleSafeText (& $GetName $item)
 
         if ($name.Length -gt 37) { $name = $name.Substring(0, 34) + "..." }
 
         $platform = Get-PolicyPlatform -Policy $item
+        if ($platform -eq 'Unknown' -and $item.CategoryPlatform) { $platform = $item.CategoryPlatform }
         if ($platform.Length -gt 12) { $platform = $platform.Substring(0, 9) + "..." }
 
-        $scopeTags = Get-ScopeTagNames -ScopeTagIds $item.roleScopeTagIds -ScopeTagLookup $script:ScopeTagLookup
+        $scopeTags = ConvertTo-IACConsoleSafeText (Get-ScopeTagNames -ScopeTagIds $item.roleScopeTagIds -ScopeTagLookup $script:ScopeTagLookup)
         if ($scopeTags.Length -gt 17) { $scopeTags = $scopeTags.Substring(0, 14) + "..." }
 
-        $id = $item.id
+        $id = ConvertTo-IACConsoleSafeText $item.id
         if ($id.Length -gt 27) { $id = $id.Substring(0, 24) + "..." }
 
-        $assignment = if ($item.AssignmentReason) { $item.AssignmentReason } else { "N/A" }
+        $assignment = ConvertTo-IACConsoleSafeText $(if ($item.AssignmentReason) { $item.AssignmentReason } else { "N/A" })
         if ($assignment.Length -gt 32) { $assignment = $assignment.Substring(0, 29) + "..." }
 
         $rowFormat = "{0,-40} {1,-15} {2,-20} {3,-30} {4,-35}" -f $name, $platform, $scopeTags, $id, $assignment
