@@ -117,6 +117,21 @@ IntuneAssignmentChecker
 - Microsoft Graph PowerShell SDK
   - Specifically Microsoft.Graph.Authentication
 
+### Constrained Language Mode
+
+IntuneAssignmentChecker is not supported in PowerShell ConstrainedLanguage mode, which App Control for Business (WDAC) and AppLocker enforce on untrusted scripts. When the module loads in any mode other than FullLanguage, `Import-Module` stops immediately with an error that names the current language mode and links to this section.
+
+The module and its Microsoft.Graph.Authentication dependency rely on .NET types and object construction that ConstrainedLanguage mode blocks, so there is no reduced-functionality fallback.
+
+Supported options:
+
+- Let your application control policy trust the module so it runs in FullLanguage, for example by signing it with a trusted code-signing certificate or adding a publisher or file hash rule. Trusted code runs in FullLanguage even when your interactive session is constrained.
+- Run the module from a management workstation that has no script enforcement.
+
+To check the language mode your session reports, run `$ExecutionContext.SessionState.LanguageMode`. The module checks the mode it runs in, which can differ from the interactive session when the policy trusts the module.
+
+If you sign the module yourself, you may need to re-sign it after each update.
+
 ### Required Permissions
 
 Your Entra ID application registration needs these permissions:
