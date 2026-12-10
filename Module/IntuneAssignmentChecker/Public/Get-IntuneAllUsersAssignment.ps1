@@ -185,6 +185,7 @@ function Get-IntuneAllUsersAssignment {
             @{ Bucket = 'WindowsQualityUpdates'; Header = 'Windows Quality Update Profiles'; Label = 'Quality Update Profile' }
             @{ Bucket = 'WindowsDriverUpdates'; Header = 'Windows Driver Update Profiles'; Label = 'Driver Update Profile' }
             @{ Bucket = 'WindowsQualityUpdatePolicies'; Header = 'Windows Quality Update Policies'; Label = 'Quality Update Policy' }
+            @{ Bucket = 'PropertiesCatalog'; Header = 'Properties Catalog Policies'; Label = 'Properties Catalog Policy' }
         )) {
         $label = $updateSpec.Label
         Show-AllUsersSection -Header $updateSpec.Header -EmptyLabel $updateSpec.Header -Items $allUsersAssignments[$updateSpec.Bucket] -Line {
@@ -202,7 +203,7 @@ function Get-IntuneAllUsersAssignment {
         'AppConfigurationPolicies', 'PlatformScripts', 'HealthScripts', 'Applications',
         'ESAntivirus', 'ESDiskEncryption', 'ESFirewall', 'ESEndpointDetection', 'ESAttackSurface',
         'ESAccountProtection', 'DeploymentProfiles', 'ESPProfiles', 'WindowsFeatureUpdates', 'WindowsQualityUpdates',
-        'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies'
+        'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'PropertiesCatalog'
     )
     $exportCategories = foreach ($id in $exportOrderIds) { $categories | Where-Object { $_.Id -eq $id } }
     Add-CategoryExportData -ExportData $exportData -Categories $exportCategories -Buckets $allUsersAssignments -AssignmentReason "All Users"

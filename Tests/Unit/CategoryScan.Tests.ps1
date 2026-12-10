@@ -515,6 +515,7 @@ Describe 'Add-CategoryExportData' {
             'Device Configuration'
             'Imported Administrative Template'
             'Settings Catalog Policy'
+            'Properties Catalog Policy'
             'Compliance Policy'
             'App Protection Policy'
             'App Configuration Policy'
@@ -551,49 +552,49 @@ Describe 'Add-CategoryExportData' {
 }
 
 Describe 'Get-IntuneCategoryDefinition' {
-    It 'returns 21 fetchable categories plus Autopilot/ESP bucket placeholders for UserContext' {
+    It 'returns 22 fetchable categories plus Autopilot/ESP bucket placeholders for UserContext' {
         $categories = Get-IntuneCategoryDefinition -Audience UserContext
-        @($categories | Where-Object { -not $_.BucketOnly }).Count | Should -Be 21
+        @($categories | Where-Object { -not $_.BucketOnly }).Count | Should -Be 22
         @($categories | Where-Object { $_.BucketOnly }).Id | Should -Be @('DeploymentProfiles', 'ESPProfiles')
     }
 
-    It 'returns 21 fetchable categories plus Autopilot/ESP bucket placeholders for DeviceContext' {
+    It 'returns 22 fetchable categories plus Autopilot/ESP bucket placeholders for DeviceContext' {
         $categories = Get-IntuneCategoryDefinition -Audience DeviceContext
-        @($categories | Where-Object { -not $_.BucketOnly }).Count | Should -Be 21
+        @($categories | Where-Object { -not $_.BucketOnly }).Count | Should -Be 22
         @($categories | Where-Object { $_.BucketOnly }).Id | Should -Be @('DeploymentProfiles', 'ESPProfiles')
     }
 
-    It 'returns 23 categories including Windows Update, Imported Administrative Templates, Autopilot and ESP for GroupContext' {
+    It 'returns 24 categories including Windows Update, Imported Administrative Templates, Autopilot and ESP for GroupContext' {
         $categories = Get-IntuneCategoryDefinition -Audience GroupContext
-        @($categories).Count | Should -Be 23
+        @($categories).Count | Should -Be 24
         @($categories | Where-Object { $_.BucketOnly }).Count | Should -Be 0
         $categories.Id | Should -Contain 'DeploymentProfiles'
         $categories.Id | Should -Contain 'ESPProfiles'
     }
 
-    It 'returns 22 categories without Applications for AllPolicies' {
+    It 'returns 23 categories without Applications for AllPolicies' {
         $categories = Get-IntuneCategoryDefinition -Audience AllPolicies
-        @($categories).Count | Should -Be 22
+        @($categories).Count | Should -Be 23
         $categories.Id | Should -Not -Contain 'Applications'
     }
 
-    It 'returns 23 categories with a shared SearchResults bucket for Search' {
+    It 'returns 24 categories with a shared SearchResults bucket for Search' {
         $categories = Get-IntuneCategoryDefinition -Audience Search
-        @($categories).Count | Should -Be 23
+        @($categories).Count | Should -Be 24
         foreach ($category in $categories) {
             $category.BucketKeys | Should -Be @('SearchResults')
         }
     }
 
-    It 'returns 18 categories for Compare' {
+    It 'returns 19 categories for Compare' {
         $categories = Get-IntuneCategoryDefinition -Audience Compare
-        @($categories).Count | Should -Be 18
+        @($categories).Count | Should -Be 19
         $categories.Id | Should -Contain 'ShellScripts'
     }
 
-    It 'returns a complete 23-category inventory for Effective targeting' {
+    It 'returns a complete 24-category inventory for Effective targeting' {
         $categories = Get-IntuneCategoryDefinition -Audience Effective
-        @($categories).Count | Should -Be 23
+        @($categories).Count | Should -Be 24
         @($categories | Where-Object { $_.BucketOnly }).Count | Should -Be 0
         ($categories | Where-Object Id -eq SettingsCatalog).EntityFilter | Should -Not -BeNullOrEmpty
     }
@@ -666,5 +667,68 @@ Describe 'Get-IntuneCategoryDefinition' {
                 $settingsCatalog.EntityFilter | Should -BeNullOrEmpty
             }
         }
+    }
+}
+
+Describe 'Properties Catalog category' {
+    BeforeEach {
+        Mock Write-Host {}
+        Mock Write-Error {}
+        Mock Get-IntuneEntities { @() }
+        Mock Get-IntuneAssignments { @() }
+        Mock Add-IntentTemplateFamilyInfo {}
+        Mock Invoke-IACGraphRequest { @{ value = @() } }
+    }
+
+    It 'is registered as an optional inventoryPolicies category in every audience' {
+        foreach ($audience in @('UserContext', 'DeviceContext', 'GroupContext', 'AllPolicies', 'Search', 'Compare', 'Effective')) {
+            $category = @(Get-IntuneCategoryDefinition -Audience $audience | Where-Object Id -eq 'PropertiesCatalog')
+            $category | Should -HaveCount 1
+            $category[0].EntityType | Should -BeExactly 'inventoryPolicies'
+            $category[0].OptionalFeature | Should -BeTrue
+            $category[0].BucketOnly | Should -BeFalse
+        }
+    }
+
+    It 'uses the plural export label for Compare and the shared bucket for Search' {
+        (Get-IntuneCategoryDefinition -Audience Compare | Where-Object Id -eq 'PropertiesCatalog').ExportCategory | Should -BeExactly 'Properties Catalog Policies'
+        (Get-IntuneCategoryDefinition -Audience Search | Where-Object Id -eq 'PropertiesCatalog').BucketKeys | Should -Be @('SearchResults')
+    }
+
+    It 'places a scanned inventory policy and its assignment in the PropertiesCatalog bucket' {
+        Mock Get-IntuneEntities {
+            if ($EntityType -eq 'inventoryPolicies') {
+                return @([PSCustomObject]@{ id = '00000000-0000-0000-0000-000000000146'; name = 'Inventory 1'; platforms = 'windows10' })
+            }
+            return @()
+        }
+        Mock Get-IntuneAssignments {
+            @([PSCustomObject]@{ Reason = 'All Devices'; GroupId = $null })
+        }
+
+        $categories = @(Get-IntuneCategoryDefinition -Audience GroupContext | Where-Object Id -eq 'PropertiesCatalog')
+        $result = Invoke-IntuneCategoryScan -Categories $categories -ProcessEntity {
+            param($ctx)
+            $ctx.Buckets['PropertiesCatalog'].Add($ctx.Entity)
+        }
+
+        $result.Buckets['PropertiesCatalog'] | Should -HaveCount 1
+        $result.Buckets['PropertiesCatalog'][0].name | Should -BeExactly 'Inventory 1'
+        Should -Invoke Get-IntuneAssignments -Exactly 1 -ParameterFilter { $EntityType -eq 'inventoryPolicies' }
+    }
+
+    It 'skips an unavailable inventoryPolicies fetch without a scan error' {
+        Mock Get-IntuneEntities {
+            if ($EntityType -eq 'inventoryPolicies') { throw 'Forbidden' }
+            return @()
+        }
+
+        $categories = @(Get-IntuneCategoryDefinition -Audience AllPolicies | Where-Object Id -eq 'PropertiesCatalog')
+        $result = Invoke-IntuneCategoryScan -Categories $categories -ProcessEntity {}
+
+        $result.Errors.Count | Should -Be 0
+        $result.Skipped.Count | Should -Be 1
+        $result.Skipped[0].CategoryId | Should -BeExactly 'PropertiesCatalog'
+        Should -Invoke Write-Error -Exactly 0
     }
 }
