@@ -925,11 +925,10 @@ function Find-IACPolicyObjectMatch {
     }
 }
 
-function Export-IACDeepSearchCsv {
+function ConvertTo-IACDeepSearchCsvRow {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory = $true)][object[]]$InputObject,
-        [Parameter(Mandatory = $true)][string]$Path
+        [Parameter(Mandatory = $true)][object[]]$InputObject
     )
 
     $InputObject | ForEach-Object {
@@ -938,5 +937,5 @@ function Export-IACDeepSearchCsv {
             $row[$property.Name] = ConvertTo-IACCsvSafeValue -Value $property.Value
         }
         [PSCustomObject]$row
-    } | Export-Csv -LiteralPath $Path -NoTypeInformation -Encoding utf8
+    }
 }

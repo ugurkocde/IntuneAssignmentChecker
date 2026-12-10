@@ -103,8 +103,8 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Deep search configured setting names and values across policy families")]
         [switch]$SearchSettingDeep,
 
-        [Parameter(Mandatory = $false, HelpMessage = "Include device compliance policies in deep search (default); use :`$false to exclude")]
-        [switch]$IncludeComplianceInDeepSearch,
+        [Parameter(Mandatory = $false, HelpMessage = "Exclude device compliance policies from deep search")]
+        [switch]$ExcludeComplianceFromDeepSearch,
 
         [Parameter(Mandatory = $false, HelpMessage = "Setting keyword to search for")]
         [string]$SettingKeyword,
@@ -309,28 +309,17 @@ function Invoke-IntuneAssignmentChecker {
                     break
                 }
 
-                $deepSearchParams = @{ Keyword = $deepKeyword }
-                if ($parameterMode) {
-                    if ($PSBoundParameters.ContainsKey('IncludeComplianceInDeepSearch')) {
-                        $deepSearchParams['IncludeCompliance'] = [bool]$IncludeComplianceInDeepSearch
-                    }
-                    if ($ExportPath) {
-                        $deepSearchParams['ExportPath'] = $ExportPath
-                    }
-                    elseif ($ExportToCSV) {
-                        Write-Warning 'Use -ExportPath with -SearchSettingDeep to select a CSV destination.'
-                    }
-                }
-                else {
+                $excludeCompliance = $ExcludeComplianceFromDeepSearch
+                if (-not $parameterMode) {
                     $includeAnswer = Read-Host 'Include device compliance policies? (Y/n)'
-                    $deepSearchParams['IncludeCompliance'] = $includeAnswer -notmatch '^(?i:n|no)$'
-                    $deepExportPath = Read-Host 'CSV export path (blank for none)'
-                    if (-not [string]::IsNullOrWhiteSpace($deepExportPath)) {
-                        $deepSearchParams['ExportPath'] = $deepExportPath
-                    }
+                    $excludeCompliance = $includeAnswer -match '^(?i:n|no)$'
                 }
 
-                Search-IntuneSettingDeep @deepSearchParams
+                Search-IntuneSettingDeep `
+                    -Keyword $deepKeyword `
+                    -ExcludeCompliance:$excludeCompliance `
+                    -ExportToCSV:$ExportToCSV `
+                    -ExportPath $ExportPath
             }
             {$_ -eq 'T' -or $_ -eq 't'} {
                 Switch-Tenant

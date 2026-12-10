@@ -17,6 +17,9 @@ BeforeAll {
     . (Join-Path $moduleRoot 'Private/Invoke-IACGraphRequest.ps1')
     . (Join-Path $moduleRoot 'Private/ConvertTo-IACCsvSafeValue.ps1')
     . (Join-Path $moduleRoot 'Private/DeepSettingSearch.ps1')
+    . (Join-Path $moduleRoot 'Private/Export-PolicyData.ps1')
+    . (Join-Path $moduleRoot 'Private/Export-ResultsIfRequested.ps1')
+    . (Join-Path $moduleRoot 'Private/Show-SaveFileDialog.ps1')
     . (Join-Path $moduleRoot 'Private/Show-Menu.ps1')
     . (Join-Path $moduleRoot 'Public/Search-IntuneSetting.ps1')
     . (Join-Path $moduleRoot 'Public/Search-IntuneSettingDeep.ps1')
@@ -89,6 +92,7 @@ Describe 'Search-IntuneSettingDeep' {
         Mock Write-Host {}
         Mock Out-Host {}
         Mock Start-Sleep {}
+        Mock Read-Host { 'n' }
         Mock Get-IACSettingDefinitionLookup {
             $lookup = [System.Collections.Generic.Dictionary[string, string]]::new([StringComparer]::OrdinalIgnoreCase)
             $lookup[$script:AuditDefinition] = 'Audit Group Membership'
@@ -425,12 +429,14 @@ Describe 'Search-IntuneSettingDeep' {
             $targetUri = ([uri]$target).AbsoluteUri
             $xml = "<?xml version=`"1.0`"?><!DOCTYPE plist [<!ENTITY xxe SYSTEM `"$targetUri`">]><plist><dict><key>Leak</key><string>&xxe;</string></dict></plist>"
             Set-ProfilePolicy -Detail @{ payload = (ConvertTo-TestBase64 -Text $xml) }
+            Set-CatalogPolicy -Settings @(New-SimpleSetting -DefinitionId 'leak_test' -Value 'safe')
             $export = Join-Path $TestDrive 'xxe.csv'
 
-            $rows = @(Search-IntuneSettingDeep -Keyword Leak -PassThru -ExportPath $export -WarningAction SilentlyContinue)
+            $rows = @(Search-IntuneSettingDeep -Keyword Leak -PassThru -ExportToCSV -ExportPath $export -WarningAction SilentlyContinue)
 
-            $rows | Should -BeNullOrEmpty
-            Get-Content -LiteralPath ([IO.Path]::ChangeExtension($export, '.errors.csv')) -Raw |
+            $rows.Count | Should -Be 1
+            $rows[0].RawValue | Should -BeExactly 'safe'
+            Get-Content -LiteralPath ([IO.Path]::ChangeExtension($export, '.errors.csv')) -Raw -ErrorAction Stop |
                 Should -Not -Match 'EXTERNAL-MARKER'
         }
 
@@ -633,7 +639,7 @@ Describe 'Search-IntuneSettingDeep' {
             Set-CatalogPolicy -Name '=HYPERLINK("https://attacker.test")' -Settings @(New-SimpleSetting -DefinitionId 'needle_setting' -Value '+SUM(1,1)')
             $export = Join-Path $TestDrive 'formula.csv'
 
-            $null = Search-IntuneSettingDeep -Keyword needle_setting -ExportPath $export
+            $null = Search-IntuneSettingDeep -Keyword needle_setting -ExportToCSV -ExportPath $export
 
             $row = Import-Csv -LiteralPath $export
             $row.PolicyName | Should -BeLike "'=HYPERLINK*"
@@ -645,7 +651,7 @@ Describe 'Search-IntuneSettingDeep' {
             Set-ProfilePolicy -Detail @{ needleField = 'b' }
             $export = Join-Path $TestDrive 'columns.csv'
 
-            $results = @(Search-IntuneSettingDeep -Keyword needle -ExportPath $export -PassThru)
+            $results = @(Search-IntuneSettingDeep -Keyword needle -ExportToCSV -ExportPath $export -PassThru)
 
             # Export-Csv takes its header from the first row, so compare the rows before export.
             $catalogRow = $results | Where-Object PolicyType -like 'Settings Catalog*'
@@ -656,6 +662,72 @@ Describe 'Search-IntuneSettingDeep' {
             $rows.Count | Should -Be 2
             ($rows | Where-Object SettingDefinitionId -eq 'needle_catalog').RawValue | Should -BeExactly 'a'
             ($rows | Where-Object SettingName -eq 'needleField').RawValue | Should -BeExactly 'b'
+            Test-Path -LiteralPath ([IO.Path]::ChangeExtension($export, '.errors.csv')) | Should -BeFalse
+        }
+    }
+
+    Context 'Shared export' {
+        BeforeEach {
+            $script:SelectedExportPath = Join-Path $TestDrive 'selected[1].csv'
+            Mock Show-SaveFileDialog { $script:SelectedExportPath }
+            Set-CatalogPolicy -Settings @(New-SimpleSetting -DefinitionId 'needle_setting' -Value 'a')
+            $script:GraphRoutes[$script:ProfileList] = { throw (New-GraphFailure -Status 403) }
+        }
+
+        It 'exports the results and scan errors beside the path selected in the shared dialog' {
+            $matchingPath = Join-Path $TestDrive 'selected1.csv'
+            Set-Content -LiteralPath $matchingPath -Value 'existing data'
+
+            Search-IntuneSettingDeep -Keyword needle -ExportToCSV -WarningAction SilentlyContinue
+
+            Should -Invoke Show-SaveFileDialog -Times 1 -Exactly -ParameterFilter {
+                $DefaultFileName -eq 'IntuneSettingDeepSearch.csv'
+            }
+            (Import-Csv -LiteralPath $script:SelectedExportPath).RawValue | Should -BeExactly 'a'
+            $errors = Import-Csv -LiteralPath ([IO.Path]::ChangeExtension($script:SelectedExportPath, '.errors.csv'))
+            $errors.Policy | Should -BeExactly '(listing)'
+            $errors.Error | Should -Match '403'
+            Get-Content -LiteralPath $matchingPath | Should -BeExactly 'existing data'
+        }
+
+        It 'uses the shared interactive confirmation before asking for a path' {
+            $script:SelectedExportPath = Join-Path $TestDrive 'interactive.csv'
+            Mock Read-Host { 'y' } -ParameterFilter { $Prompt -like '*Would you like to export the results to CSV?*' }
+
+            Search-IntuneSettingDeep -Keyword needle -WarningAction SilentlyContinue
+
+            Should -Invoke Read-Host -Times 1 -Exactly
+            Should -Invoke Show-SaveFileDialog -Times 1 -Exactly
+            Test-Path -LiteralPath $script:SelectedExportPath | Should -BeTrue
+        }
+
+        It 'creates neither CSV when the shared dialog is cancelled' {
+            Mock Show-SaveFileDialog {}
+            Mock Export-Csv {}
+
+            Search-IntuneSettingDeep -Keyword needle -ExportToCSV -WarningAction SilentlyContinue
+
+            Should -Invoke Export-Csv -Times 0 -Exactly
+        }
+
+        It 'skips the error companion when the main write fails' {
+            $export = Join-Path $TestDrive 'missing-directory/failure.csv'
+
+            Search-IntuneSettingDeep -Keyword needle -ExportToCSV -ExportPath $export -WarningAction SilentlyContinue `
+                -ErrorAction SilentlyContinue -ErrorVariable exportErrors
+
+            ($exportErrors -join ' ') | Should -Match 'Could not export deep search results'
+            ($exportErrors -join ' ') | Should -Not -Match 'failure\.errors\.csv'
+        }
+
+        It 'creates the companion when the shared Excel export falls back to CSV' {
+            Mock Get-Module {} -ParameterFilter { $Name -eq 'ImportExcel' }
+            $excelPath = Join-Path $TestDrive 'fallback.xlsx'
+
+            Search-IntuneSettingDeep -Keyword needle -ExportToCSV -ExportPath $excelPath -WarningAction SilentlyContinue
+
+            (Import-Csv -LiteralPath ([IO.Path]::ChangeExtension($excelPath, '.csv'))).RawValue | Should -BeExactly 'a'
+            (Import-Csv -LiteralPath ([IO.Path]::ChangeExtension($excelPath, '.errors.csv'))).Policy | Should -BeExactly '(listing)'
         }
     }
 
@@ -695,7 +767,7 @@ Describe 'Search-IntuneSettingDeep' {
                 }
             }
 
-            $rows = @(Search-IntuneSettingDeep -Keyword needle -PassThru -ExportPath $script:DeepExport `
+            $rows = @(Search-IntuneSettingDeep -Keyword needle -PassThru -ExportToCSV -ExportPath $script:DeepExport `
                     -WarningVariable warnings -WarningAction SilentlyContinue)
 
             @($rows | Where-Object { $_.SettingName -eq 'needleTop' -or $_.SettingDefinitionId -eq 'needleTop' }).Count | Should -Be 1
@@ -728,9 +800,10 @@ Describe 'Search-IntuneSettingDeep' {
         It 'does not echo payload content in XML errors' {
             $xml = '<plist><dict><key>Password</key><string>&CorrectHorse;</string></dict></plist>'
             Set-ProfilePolicy -Detail @{ payload = (ConvertTo-TestBase64 -Text $xml) }
+            Set-CatalogPolicy -Settings @(New-SimpleSetting -DefinitionId 'needle_setting' -Value 'a')
             $export = Join-Path $TestDrive 'malformed.csv'
 
-            $null = Search-IntuneSettingDeep -Keyword anything -ExportPath $export -WarningAction SilentlyContinue
+            $null = Search-IntuneSettingDeep -Keyword needle -ExportToCSV -ExportPath $export -WarningAction SilentlyContinue
 
             $errorText = Get-Content -LiteralPath ([IO.Path]::ChangeExtension($export, '.errors.csv')) -Raw
             $errorText | Should -Match 'malformed or uses a prohibited DTD'
@@ -767,14 +840,16 @@ Describe 'Search-IntuneSettingDeep' {
     }
 
     Context 'Empty results' {
-        It 'returns nothing and creates no CSV when nothing matches' {
+        It 'returns nothing and creates neither CSV when nothing matches even with scan errors' {
             Set-CatalogPolicy -Settings @(New-SimpleSetting -DefinitionId 'other_setting' -Value 'other')
+            $script:GraphRoutes[$script:ProfileList] = { throw (New-GraphFailure -Status 403) }
             $export = Join-Path $TestDrive 'empty.csv'
 
-            $rows = @(Search-IntuneSettingDeep -Keyword needle -PassThru -ExportPath $export -WarningAction SilentlyContinue)
+            $rows = @(Search-IntuneSettingDeep -Keyword needle -PassThru -ExportToCSV -ExportPath $export -WarningAction SilentlyContinue)
 
             $rows | Should -BeNullOrEmpty
             Test-Path -LiteralPath $export | Should -BeFalse
+            Test-Path -LiteralPath ([IO.Path]::ChangeExtension($export, '.errors.csv')) | Should -BeFalse
             Should -Invoke Write-Host -ParameterFilter { $Object -eq 'No matching settings found.' }
         }
 
@@ -816,7 +891,7 @@ Describe 'Search-IntuneSettingDeep' {
             $script:GraphRoutes["$script:ProfileList/good"] = @{ id = 'good'; displayName = 'Good'; needleField = 'found' }
             $export = Join-Path $TestDrive 'failure.csv'
 
-            $rows = @(Search-IntuneSettingDeep -Keyword needleField -PassThru -ExportPath $export -WarningAction SilentlyContinue)
+            $rows = @(Search-IntuneSettingDeep -Keyword needleField -PassThru -ExportToCSV -ExportPath $export -WarningAction SilentlyContinue)
 
             $rows.Count | Should -Be 1
             $errors = @(Import-Csv -LiteralPath ([IO.Path]::ChangeExtension($export, '.errors.csv')))
@@ -853,10 +928,11 @@ Describe 'Search-IntuneSettingDeep' {
 
         It 'includes compliance policies by default' {
             @(Search-IntuneSettingDeep -Keyword needleField -PassThru).Count | Should -Be 1
+            $script:GraphCalls | Should -Contain "GET $script:ComplianceList"
         }
 
         It 'excludes compliance policies on request' {
-            @(Search-IntuneSettingDeep -Keyword needleField -IncludeCompliance:$false -PassThru -WarningVariable warnings -WarningAction SilentlyContinue) | Should -BeNullOrEmpty
+            @(Search-IntuneSettingDeep -Keyword needleField -ExcludeCompliance -PassThru -WarningVariable warnings -WarningAction SilentlyContinue) | Should -BeNullOrEmpty
             $script:GraphCalls | Should -Not -Contain "GET $script:ComplianceList"
             ($warnings -join ' ') | Should -Match 'No policies were found'
         }
@@ -864,8 +940,8 @@ Describe 'Search-IntuneSettingDeep' {
         It 'hides policy metadata unless requested' {
             Set-ProfilePolicy -Id 'needle-id' -Detail @{ createdDateTime = 'needle-date'; roleScopeTagIds = @('needle-tag') }
 
-            @(Search-IntuneSettingDeep -Keyword needle- -IncludeCompliance:$false -PassThru) | Should -BeNullOrEmpty
-            @(Search-IntuneSettingDeep -Keyword needle- -IncludeCompliance:$false -IncludePolicyMetadata -PassThru).Count | Should -Be 3
+            @(Search-IntuneSettingDeep -Keyword needle- -ExcludeCompliance -PassThru) | Should -BeNullOrEmpty
+            @(Search-IntuneSettingDeep -Keyword needle- -ExcludeCompliance -IncludePolicyMetadata -PassThru).Count | Should -Be 3
         }
     }
 }
@@ -923,19 +999,19 @@ Describe 'Deep search menu integration' {
     }
 
     It 'runs deep search in parameter mode without prompting' {
-        Invoke-IntuneAssignmentChecker -SearchSettingDeep -SettingKeyword Telemetry -ExportPath ./deep.csv
+        Invoke-IntuneAssignmentChecker -SearchSettingDeep -SettingKeyword Telemetry -ExportToCSV -ExportPath ./deep.csv
 
         Should -Invoke Read-Host -Times 0 -Exactly
         Should -Invoke Search-IntuneSettingDeep -Times 1 -Exactly -ParameterFilter {
-            $Keyword -eq 'Telemetry' -and $ExportPath -eq './deep.csv' -and -not $PesterBoundParameters.ContainsKey('IncludeCompliance')
+            $Keyword -eq 'Telemetry' -and $ExportToCSV -and $ExportPath -eq './deep.csv' -and -not $ExcludeCompliance
         }
     }
 
     It 'forwards an explicit compliance exclusion' {
-        Invoke-IntuneAssignmentChecker -SearchSettingDeep -SettingKeyword Telemetry -IncludeComplianceInDeepSearch:$false
+        Invoke-IntuneAssignmentChecker -SearchSettingDeep -SettingKeyword Telemetry -ExcludeComplianceFromDeepSearch
 
         Should -Invoke Search-IntuneSettingDeep -Times 1 -Exactly -ParameterFilter {
-            $PesterBoundParameters.ContainsKey('IncludeCompliance') -and -not $IncludeCompliance
+            $ExcludeCompliance
         }
     }
 
