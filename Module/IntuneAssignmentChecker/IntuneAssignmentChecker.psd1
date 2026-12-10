@@ -58,6 +58,8 @@ Unreleased:
 - Add Get-IntuneScopeTagReport (menu option 17, -ShowScopeTagReport) to list every scope tag with item counts and every item with a deleted, missing, or specific scope tag, with -ScopeTagStatus filtering, CSV export, PassThru, and a Scope Tags section in the HTML report (issue #147).
 - Detect PowerShell ConstrainedLanguage mode at import and stop with a clear message explaining how to allow the module through App Control/AppLocker; document the limitation in the README (issue #148).
 - Add Search-IntuneSettingDeep (menu option 18 and -SearchSettingDeep) to search configured setting names and values across policy families (PR #149 by @omniwolf).
+- Include unassigned policies in HTML reports when Microsoft Graph returns an empty assignment list.
+- Exit the assignment checker when the user cancels connection setup, even if a Graph session already exists.
 
 Security:
 - Neutralize spreadsheet formula prefixes (including line-feed and full-width characters) in CSV, Excel, comparison and HTML exports; HTML table export buttons now escape formulas.

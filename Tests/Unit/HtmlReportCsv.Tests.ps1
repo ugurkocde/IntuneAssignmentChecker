@@ -258,6 +258,14 @@ Describe 'HTML report CSV companion' {
         ConvertTo-IntuneCsvSafeValue 'Normal value' | Should -BeExactly 'Normal value'
     }
 
+    It 'marks an empty assignment list as not assigned' {
+        $assignmentInfo = Get-HtmlAssignmentInfo -Assignments @()
+
+        $assignmentInfo.Type | Should -BeExactly 'None'
+        $assignmentInfo.Target | Should -BeExactly 'Not Assigned'
+        $assignmentInfo.Filter | Should -BeExactly 'None'
+    }
+
     It 'keeps filters positionally aligned with their assignment targets' {
         $script:AssignmentFilterLookup = @{ 'filter-corp' = @{ Name = 'Corporate Devices' } }
         $assignmentInfo = Get-HtmlAssignmentInfo -Assignments @(

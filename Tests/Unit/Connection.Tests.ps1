@@ -23,8 +23,10 @@ BeforeAll {
     function Set-Environment { }
     function Get-ScopeTagLookup { }
     function Get-AssignmentFilterLookup { }
+    function Get-IntuneAllPolicies { }
 
     . (Join-Path $modulePublic 'Connect-IntuneAssignmentChecker.ps1')
+    . (Join-Path $modulePublic 'Invoke-IntuneAssignmentChecker.ps1')
 }
 
 Describe 'Connect-IntuneAssignmentChecker interactive authentication' {
@@ -95,12 +97,38 @@ Describe 'Connect-IntuneAssignmentChecker interactive authentication' {
     It 'keeps the default Graph PowerShell interactive app when no AppId is supplied' {
         Connect-IntuneAssignmentChecker
 
+        $script:ConnectionSetupIncomplete | Should -BeFalse
+        Should -Invoke Get-ScopeTagLookup -Exactly 1
+        Should -Invoke Get-AssignmentFilterLookup -Exactly 1
         Should -Invoke Connect-MgGraph -Exactly 1 -ParameterFilter {
             [string]::IsNullOrEmpty($ClientId) -and
             [string]::IsNullOrEmpty($TenantId) -and
             $Scopes.Count -eq 1 -and
             $Scopes[0] -eq 'User.Read.All, GroupMember.Read.All'
         }
+    }
+
+    It 'stops policy dispatch when the user declines to continue with missing permissions' {
+        Mock Get-MgContext {
+            [PSCustomObject]@{
+                Environment = 'Global'
+                Scopes      = @('User.Read.All')
+                TenantId    = 'tenant-from-context'
+                Account     = 'user@contoso.com'
+            }
+        }
+        Mock Read-Host { 'n' }
+        Mock Get-IntuneAllPolicies {}
+        $script:ConnectionSetupIncomplete = $false
+
+        Connect-IntuneAssignmentChecker
+        $script:ConnectionSetupIncomplete | Should -BeTrue
+
+        Invoke-IntuneAssignmentChecker -ShowAllPolicies
+
+        Should -Invoke Read-Host -Exactly 2 -ParameterFilter { $Prompt -eq 'Do you want to continue anyway? (y/n)' }
+        Should -Invoke Get-IntuneAllPolicies -Exactly 0
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -eq 'Not connected to Microsoft Graph. Exiting.' }
     }
 
     It 'preserves certificate-based app-only authentication' {
