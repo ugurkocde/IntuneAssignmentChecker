@@ -8,7 +8,11 @@ function New-IntuneHTMLReport {
         [string]$CSVReportPath,
 
         [Parameter(Mandatory, ParameterSetName = 'HtmlOnly')]
-        [switch]$NoCSVReport
+        [switch]$NoCSVReport,
+
+        [Parameter(ParameterSetName = 'CsvCompanion')]
+        [Parameter(ParameterSetName = 'HtmlOnly')]
+        [switch]$AppendDateToFileName
     )
 
     Write-Host "Generating HTML Report..." -ForegroundColor Green
@@ -59,6 +63,12 @@ function New-IntuneHTMLReport {
                 $defaultReportPath = "$HOME/Documents"
             }
             $filePath = Join-Path $defaultReportPath $defaultFileName
+        }
+
+        if ($AppendDateToFileName) {
+            # Insert _yyyyMMdd before the extension; the CSV companion follows the HTML name.
+            $dateSuffix = Get-Date -Format 'yyyyMMdd'
+            $filePath = Join-Path (Split-Path $filePath -Parent) ("{0}_{1}{2}" -f [System.IO.Path]::GetFileNameWithoutExtension($filePath), $dateSuffix, [System.IO.Path]::GetExtension($filePath))
         }
 
         Write-Host "HTML report will be saved to: $filePath" -ForegroundColor Cyan
