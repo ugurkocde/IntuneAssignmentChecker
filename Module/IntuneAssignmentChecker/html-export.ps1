@@ -153,7 +153,7 @@ function ConvertTo-IntuneCsvSafeValue {
     $text = if ($null -eq $Value) { '' } else { [string]$Value }
     # Quoting alone does not stop spreadsheet formula injection. Prefix tenant-
     # controlled values that spreadsheet applications can interpret as formulas.
-    if ($text -match '^[=+\-@\t\r]') { return "'$text" }
+    if ($text -match '^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]') { return "'$text" }
     return $text
 }
 
@@ -507,14 +507,14 @@ function Export-HTMLReport {
         </div>
     </div>
 
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.bootstrap5.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha384-vtXRMe3mGCbOeY7l30aIg8H9p3GdeSe4IFlP6G8JMa7o7lXvnz3GFKzPxzJdPfGK" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js" integrity="sha384-ficRBwtap/VLzILv81vIvgp30PoJYnlCm96tPpNYHXAf+h9SIThOZxxIzRUzbpAh" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js" integrity="sha384-jIAE3P7Re8BgMkT0XOtfQ6lzZgbDw/02WeRMJvXK3WMHBNynEx5xofqia1OHuGh0" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js" integrity="sha384-WeURKcdkISkUjHZ77+LXthyEWYJMabWHrb2WEz925E9WM6I+yjuZRvUu5l21xbGT" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.bootstrap5.min.js" integrity="sha384-jNcUXv6yq7M8FfgJH7A0+1n8sUGLYankqgQmQ6l1eY9rz31+zCSwXKy7wDiZMamd" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js" integrity="sha384-v9EFJbsxLXyYar8TvBV8zu5USBoaOC+ZB57GzCmQiWfgDIjS+wANZMP5gjwMLwGv" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js" integrity="sha384-0RqPR2pS8PZtdf2dUWHpI+Um4DsvovzRAZPEZg7lXp4/HhxUBq0Y8VPYBE902L4u" crossorigin="anonymous"></script>
     <script>
         jQuery(document).ready(function() {
             // Initialize DataTables
@@ -522,8 +522,8 @@ function Export-HTMLReport {
                 dom: 'Blfrtip',
                 buttons: [
                     'copyHtml5',
-                    'excelHtml5',
-                    'csvHtml5'
+                    { extend: 'excelHtml5', escapeExcelFormulae: true },
+                    { extend: 'csvHtml5', escapeExcelFormulae: true }
                 ],
                 pageLength: 10,
                 lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
@@ -650,6 +650,7 @@ function Export-HTMLReport {
         WindowsQualityUpdates     = @()
         WindowsDriverUpdates      = @()
         WindowsQualityUpdatePolicies = @()
+        PropertiesCatalog         = @()
     }
 
     # Fetch all policies
@@ -883,6 +884,7 @@ function Export-HTMLReport {
             @{ EntityType = 'windowsQualityUpdateProfiles'; Key = 'WindowsQualityUpdates'; Type = 'Windows Quality Update Profile'; Label = 'Windows Quality Update Profiles' }
             @{ EntityType = 'windowsDriverUpdateProfiles'; Key = 'WindowsDriverUpdates'; Type = 'Windows Driver Update Profile'; Label = 'Windows Driver Update Profiles' }
             @{ EntityType = 'windowsQualityUpdatePolicies'; Key = 'WindowsQualityUpdatePolicies'; Type = 'Windows Quality Update Policy'; Label = 'Windows Quality Update Policies' }
+            @{ EntityType = 'inventoryPolicies'; Key = 'PropertiesCatalog'; Type = 'Properties Catalog Policy'; Label = 'Properties Catalog Policies' }
         )) {
         Write-Host "Fetching $($updateSpec.Label)..." -ForegroundColor Yellow
         foreach ($policy in @(Get-IntuneEntities -EntityType $updateSpec.EntityType -Quiet)) {
@@ -1078,6 +1080,7 @@ function Export-HTMLReport {
         @{ Key = 'WindowsQualityUpdates'; Name = 'Windows Quality Update Profiles' },
         @{ Key = 'WindowsDriverUpdates'; Name = 'Windows Driver Update Profiles' },
         @{ Key = 'WindowsQualityUpdatePolicies'; Name = 'Windows Quality Update Policies' },
+        @{ Key = 'PropertiesCatalog'; Name = 'Properties Catalog Policies' },
         @{ Key = 'AntivirusProfiles'; Name = 'Endpoint Security - Antivirus' },
         @{ Key = 'DiskEncryptionProfiles'; Name = 'Endpoint Security - Disk Encryption' },
         @{ Key = 'FirewallProfiles'; Name = 'Endpoint Security - Firewall' },
@@ -1368,7 +1371,7 @@ function Export-HTMLReport {
         </div>
     </div>
 </div>
-<script src='https://cdn.jsdelivr.net/npm/chart.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.js' integrity='sha384-TX/f1lZ1ZdNiOfK82U+1WdqZ2ROz/gZ1YoyFc8Dpf0ufPTgbFQHjAG1Ef1U5hGGo' crossorigin='anonymous'></script>
 <script>
     // Policy Distribution Pie Chart
     var ctx1 = document.getElementById('policyDistributionChart').getContext('2d');
@@ -1404,7 +1407,7 @@ function Export-HTMLReport {
     var policyTypesChart = new Chart(ctx2, {
         type: 'bar',
         data: {
-            labels: ['Device Configs', 'Imported Admin Templates', 'Settings Catalog', 'Compliance', 'App Protection', 'Autopilot Profiles', 'ESP Profiles', 'Windows 365 Provisioning', 'Windows 365 User Settings', 'Feature Updates', 'Quality Profiles', 'Driver Updates', 'Quality Policies', 'Scripts', 'Antivirus', 'Disk Encryption', 'Firewall', 'EDR', 'ASR', 'Account Protection'],
+            labels: ['Device Configs', 'Imported Admin Templates', 'Settings Catalog', 'Compliance', 'App Protection', 'Autopilot Profiles', 'ESP Profiles', 'Windows 365 Provisioning', 'Windows 365 User Settings', 'Feature Updates', 'Quality Profiles', 'Driver Updates', 'Quality Policies', 'Properties Catalog', 'Scripts', 'Antivirus', 'Disk Encryption', 'Firewall', 'EDR', 'ASR', 'Account Protection'],
             datasets: [{
                 label: 'Number of Policies',
                 data: [
@@ -1421,6 +1424,7 @@ function Export-HTMLReport {
                     $($policies.WindowsQualityUpdates.Count),
                     $($policies.WindowsDriverUpdates.Count),
                     $($policies.WindowsQualityUpdatePolicies.Count),
+                    $($policies.PropertiesCatalog.Count),
                     ($($policies.PlatformScripts.Count) + $($policies.HealthScripts.Count)),
                     $($policies.AntivirusProfiles.Count),
                     $($policies.DiskEncryptionProfiles.Count),
@@ -1431,7 +1435,7 @@ function Export-HTMLReport {
                 ],
                 backgroundColor: [
                     '#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b', '#6f42c1', '#20c997',
-                    '#17a2b8', '#fd7e14', '#0d6efd', '#198754', '#ffc107', '#dc3545', '#858796', '#5a5c69', '#f8f9fc', '#dddfeb', '#d1d3e2', '#b4b6c2', '#6610f2'
+                    '#17a2b8', '#fd7e14', '#0d6efd', '#198754', '#ffc107', '#dc3545', '#858796', '#5a5c69', '#f8f9fc', '#dddfeb', '#d1d3e2', '#b4b6c2', '#6610f2', '#fd7e14'
                 ]
             }]
         },
@@ -1463,13 +1467,14 @@ function Export-HTMLReport {
 "@
 
     # Final HTML
-    $htmlContent = $htmlTemplate `
-        -replace '<!-- Tab headers will be inserted here -->', $tabHeaders `
-        -replace '<!-- Tab content will be inserted here -->', $tabContent `
-        -replace '<!-- Summary stats will be inserted here -->', $summaryCards `
-        -replace '<!-- Policy overview chart placeholder -->', $chartBlock `
-        -replace '<!-- Scope tag options will be inserted here -->', $scopeTagOptions `
-        -replace '<!-- Platform options will be inserted here -->', $platformOptions
+    # Literal replacement: tenant text must never be interpreted as regex substitutions
+    $htmlContent = $htmlTemplate.
+        Replace('<!-- Tab headers will be inserted here -->', "$tabHeaders").
+        Replace('<!-- Tab content will be inserted here -->', "$tabContent").
+        Replace('<!-- Summary stats will be inserted here -->', "$summaryCards").
+        Replace('<!-- Policy overview chart placeholder -->', "$chartBlock").
+        Replace('<!-- Scope tag options will be inserted here -->', "$scopeTagOptions").
+        Replace('<!-- Platform options will be inserted here -->', "$platformOptions")
 
     # Output file
     $htmlContent | Out-File -FilePath $FilePath -Encoding UTF8

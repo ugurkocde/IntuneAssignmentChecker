@@ -87,6 +87,7 @@ IntuneAssignmentChecker
 - 📊 Detailed reporting of Configuration Profiles, Compliance Policies, and Applications
 - 🧩 Imported Administrative Template coverage across assignment checks, search, CSV exports, and HTML reports
 - 🔄 Windows Update for Business coverage for Feature Update, Quality Update, and Driver Update profiles plus Quality Update policies
+- 🏷️ Properties Catalog (inventory) policy coverage across assignment checks, search, unassigned policies, CSV exports, and HTML reports
 - 👥 First-class Microsoft 365 group recognition with group type, membership mode, and mail address in group assignment checks and exports
 - 🏷️ Report every scope tag with item counts, plus items with deleted, missing, or specific scope tags, with `Get-IntuneScopeTagReport` and a Scope Tags section in the HTML report
 - 📈 Interactive HTML reports with charts and filterable tables
@@ -131,6 +132,8 @@ Your Entra ID application registration needs these permissions:
 | DeviceManagementScripts.Read.All | Application | Read device management and health scripts |
 | CloudPC.Read.All | Application | Read Windows 365 Cloud PC provisioning policies and settings |
 | DeviceManagementRBAC.Read.All | Application | Read role scope tags for scope tag display and filtering, and required for the scope tag report |
+
+Properties Catalog policies use the existing `DeviceManagementConfiguration.Read.All` permission (no new permission). The category is optional: tenants where it is unavailable are skipped without failing the run.
 
 For interactive authentication, IntuneAssignmentChecker automatically requests the delegated versions of these permissions during sign-in. Administrator consent is still required.
 
@@ -371,6 +374,9 @@ New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -CSVR
 # Preserve the previous HTML-only behavior when no CSV is wanted
 New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -NoCSVReport
 
+# Keep historical reports: IntuneAssignmentReport_yyyyMMdd.html (and .csv)
+New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -AppendDateToFileName
+
 # Simulate what policies a user would receive if added to a group
 Test-IntuneGroupMembership -UserPrincipalNames "user@contoso.com" -SimulateTargetGroup "Marketing Team"
 
@@ -511,7 +517,10 @@ automation. `-CSVReportPath` accepts either a `.csv` file or a directory; when a
 directory is supplied, the HTML report's base name is reused. Missing values are
 exported as empty fields, while the absence of an assignment filter is represented
 consistently as `None`. Values beginning with spreadsheet formula prefixes are
-escaped with a leading apostrophe. Use `-NoCSVReport` for HTML-only output.
+escaped with a leading apostrophe. Use `-NoCSVReport` for HTML-only output. Add
+`-AppendDateToFileName` to insert the local date (`_yyyyMMdd`) before the HTML file
+extension, for example `IntuneAssignmentReport_20260827.html`; the derived CSV
+companion follows, while an explicit `.csv` path is used as given.
 
 `Test-IntuneAssignmentFilter` reads the managed device from the Microsoft Graph
 beta `managedDevices` endpoint and returns an

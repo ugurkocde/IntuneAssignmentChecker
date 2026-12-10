@@ -159,7 +159,8 @@ function Compare-IntuneGroupAssignment {
         else {
             # Try to find group by display name (single quotes escaped for the OData filter)
             $escapedGroupName = $groupInput -replace "'", "''"
-            $groupUri = "$script:GraphEndpoint/beta/groups?`$filter=displayName eq '$escapedGroupName'&`$select=$groupSelect"
+            $encodedFilter = [uri]::EscapeDataString("displayName eq '$escapedGroupName'")
+            $groupUri = "$script:GraphEndpoint/beta/groups?`$filter=$encodedFilter&`$select=$groupSelect"
             $groupResponse = Invoke-IACGraphRequest -Uri $groupUri -Method Get
 
             if ($groupResponse.value.Count -eq 0) {
@@ -244,6 +245,7 @@ function Compare-IntuneGroupAssignment {
         "Windows Quality Update Profiles"     = "WindowsQualityUpdates"
         "Windows Driver Update Profiles"      = "WindowsDriverUpdates"
         "Windows Quality Update Policies"     = "WindowsQualityUpdatePolicies"
+        "Properties Catalog Policies"         = "PropertiesCatalog"
         "Endpoint Security - Antivirus"       = "AntivirusProfiles"
         "Endpoint Security - Disk Encryption" = "DiskEncryptionProfiles"
         "Endpoint Security - Firewall"        = "FirewallProfiles"
@@ -423,6 +425,15 @@ function Compare-IntuneGroupAssignment {
         }
     }
 
+    # Neutralize spreadsheet formula prefixes in both column names (group names) and values
+    $safeComparisonResults = @(foreach ($row in $comparisonResults) {
+            $safe = [ordered]@{}
+            foreach ($property in $row.PSObject.Properties) {
+                $safe[(ConvertTo-IACCsvSafeValue $property.Name)] = ConvertTo-IACCsvSafeValue $property.Value
+            }
+            [PSCustomObject]$safe
+        })
+
     # Export results if requested
     if ($ExportToCSV) {
         $csvExportPath = if ($ExportPath) {
@@ -433,7 +444,7 @@ function Compare-IntuneGroupAssignment {
         }
 
         if ($csvExportPath) {
-            $comparisonResults | Export-Csv -Path $csvExportPath -NoTypeInformation
+            $safeComparisonResults | Export-Csv -Path $csvExportPath -NoTypeInformation
             Write-Host "Results exported to $csvExportPath" -ForegroundColor Green
         }
     }
@@ -442,7 +453,7 @@ function Compare-IntuneGroupAssignment {
         if ($export -match '^[Yy]') {
             $csvExportPath = Show-SaveFileDialog -DefaultFileName "IntuneGroupAssignmentComparison.csv"
             if ($csvExportPath) {
-                $comparisonResults | Export-Csv -Path $csvExportPath -NoTypeInformation
+                $safeComparisonResults | Export-Csv -Path $csvExportPath -NoTypeInformation
                 Write-Host "Results exported to $csvExportPath" -ForegroundColor Green
             }
         }

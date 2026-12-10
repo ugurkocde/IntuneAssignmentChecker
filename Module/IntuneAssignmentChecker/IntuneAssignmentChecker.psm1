@@ -14,6 +14,7 @@ $script:IntentTemplateSubtypeToFamily = @{
     'diskEncryption'                  = 'endpointSecurityDiskEncryption'
     'firewall'                        = 'endpointSecurityFirewall'
     'endpointDetectionAndResponse'    = 'endpointSecurityEndpointDetectionAndResponse'
+    'endpointDetectionReponse'        = 'endpointSecurityEndpointDetectionAndResponse' # Graph's own (misspelled) enum value
     'attackSurfaceReduction'          = 'endpointSecurityAttackSurfaceReduction'
     'accountProtection'               = 'endpointSecurityAccountProtection'
 }
