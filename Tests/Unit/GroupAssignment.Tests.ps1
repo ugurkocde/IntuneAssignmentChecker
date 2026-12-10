@@ -500,4 +500,27 @@ Describe 'Get-IntuneGroupAssignment' {
             $EntityType -eq 'deviceShellScripts' -and $GroupIds.Count -eq 2 -and $GroupIds -contains $script:groupGuid -and $GroupIds -contains 'parent-1'
         }
     }
+
+    It 'shows macOS and the existing Windows platform value in the same Platform Scripts section' {
+        $script:consoleLines = [System.Collections.Generic.List[string]]::new()
+        Mock Write-Host { $script:consoleLines.Add([string]$Object) }
+        Mock Get-IntuneEntities {
+            if ($EntityType -eq 'deviceManagementScripts') {
+                [PSCustomObject]@{ id = 'ps-1'; displayName = 'Windows Script' }
+            }
+            elseif ($EntityType -eq 'deviceShellScripts') {
+                [PSCustomObject]@{ id = 'sh-1'; displayName = 'Mac Script' }
+            }
+        }
+        Mock Get-IntuneAssignments {
+            [PSCustomObject]@{ GroupId = $script:groupGuid; Reason = 'Direct Assignment' }
+        } -ParameterFilter { $EntityId -in 'ps-1', 'sh-1' }
+
+        Get-IntuneGroupAssignment -GroupNames $script:groupGuid
+
+        $sectionHeader = $script:consoleLines.IndexOf('------- Platform Scripts -------')
+        $sectionHeader | Should -BeGreaterOrEqual 0
+        $script:consoleLines[$sectionHeader + 4] | Should -Match '^Windows Script\s+Unknown\s'
+        $script:consoleLines[$sectionHeader + 5] | Should -Match '^Mac Script\s+macOS\s'
+    }
 }

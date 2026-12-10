@@ -12,7 +12,7 @@ function Show-CategoryResultTable {
         Section title shown in the header block.
     .PARAMETER Items
         Items to render. Each item is expected to expose id, roleScopeTagIds and
-        (optionally) AssignmentReason.
+        (optionally) AssignmentReason and CategoryPlatform.
     .PARAMETER GetName
         Resolves the display name for one item. Defaults to displayName, then name,
         then "Unnamed Profile".
@@ -74,6 +74,7 @@ function Show-CategoryResultTable {
         if ($name.Length -gt 37) { $name = $name.Substring(0, 34) + "..." }
 
         $platform = Get-PolicyPlatform -Policy $item
+        if ($platform -eq 'Unknown' -and $item.CategoryPlatform) { $platform = $item.CategoryPlatform }
         if ($platform.Length -gt 12) { $platform = $platform.Substring(0, 9) + "..." }
 
         $scopeTags = Get-ScopeTagNames -ScopeTagIds $item.roleScopeTagIds -ScopeTagLookup $script:ScopeTagLookup
