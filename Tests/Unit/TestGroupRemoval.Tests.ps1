@@ -8,6 +8,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'ConvertTo-IntuneGroupInfo.ps1')
     . (Join-Path $modulePrivate 'Get-Separator.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'ConvertTo-IACConsoleSafeText.ps1')
     . (Join-Path $modulePrivate 'Format-AssignmentFilter.ps1')
     . (Join-Path $modulePrivate 'Resolve-AssignmentReason.ps1')
     . (Join-Path $modulePrivate 'Resolve-SimulatedAssignmentDelta.ps1')
@@ -272,17 +273,18 @@ Describe 'Test-IntuneGroupRemoval' {
             $row.Item | Should -Be 'AP AllDev (ID: ap-alldev)'
         }
 
-        It 'walks the 23 categories including Windows Update workloads' {
-            $headers = @($script:hostLines | Where-Object { $_ -match '^\[\d+/23\] Fetching ' })
-            $headers | Should -HaveCount 23
-            $headers[0] | Should -Be '[1/23] Fetching Device Configurations...'
-            $headers[1] | Should -Be '[2/23] Fetching Imported Administrative Templates...'
-            $headers[6] | Should -Be '[7/23] Fetching Applications...'
-            $headers[9] | Should -Be '[10/23] Fetching Antivirus Policies...'
-            $headers[15] | Should -Be '[16/23] Fetching Autopilot Deployment Profiles...'
-            $headers[17] | Should -Be '[18/23] Fetching Windows Feature Update Profiles...'
-            $headers[20] | Should -Be '[21/23] Fetching Windows Quality Update Policies...'
-            $headers[22] | Should -Be '[23/23] Fetching Windows 365 Cloud PC User Settings...'
+        It 'walks the 24 categories including Windows Update workloads' {
+            $headers = @($script:hostLines | Where-Object { $_ -match '^\[\d+/24\] Fetching ' })
+            $headers | Should -HaveCount 24
+            $headers[0] | Should -Be '[1/24] Fetching Device Configurations...'
+            $headers[1] | Should -Be '[2/24] Fetching Imported Administrative Templates...'
+            $headers[6] | Should -Be '[7/24] Fetching Applications...'
+            $headers[9] | Should -Be '[10/24] Fetching Antivirus Policies...'
+            $headers[15] | Should -Be '[16/24] Fetching Autopilot Deployment Profiles...'
+            $headers[17] | Should -Be '[18/24] Fetching Windows Feature Update Profiles...'
+            $headers[20] | Should -Be '[21/24] Fetching Windows Quality Update Policies...'
+            $headers[21] | Should -Be '[22/24] Fetching Properties Catalog Policies...'
+            $headers[23] | Should -Be '[24/24] Fetching Windows 365 Cloud PC User Settings...'
         }
 
         It 'skips unlicensed Windows 365 categories without failing the run' {
@@ -324,7 +326,13 @@ Describe 'Test-IntuneGroupRemoval' {
         It 'escapes single quotes in the group name OData filter' {
             Test-IntuneGroupRemoval -UserPrincipalNames 'user1@contoso.com' -GroupNames "O'Brien Team" | Out-Null
             $groupLookup = @($script:requestedUris | Where-Object { $_ -like '*/beta/groups*' })
-            $groupLookup[0] | Should -Match ([regex]::Escape("displayName eq 'O''Brien Team'"))
+            $groupLookup[0] | Should -Match ([regex]::Escape('displayName%20eq%20%27O%27%27Brien%20Team%27'))
+        }
+
+        It 'URL-encodes the group name OData filter' {
+            Test-IntuneGroupRemoval -UserPrincipalNames 'user1@contoso.com' -GroupNames "A&B#C+D'E" | Out-Null
+            $expected = [uri]::EscapeDataString("displayName eq 'A&B#C+D''E'")
+            @($script:requestedUris | Where-Object { $_ -like "*/beta/groups?`$filter=$expected&*" }) | Should -HaveCount 1
         }
 
         It 'stops when the subject is not a member of the target group' {

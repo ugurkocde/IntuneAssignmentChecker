@@ -23,6 +23,7 @@
         'Get-IntuneAllDevicesAssignment'
         'New-IntuneHTMLReport'
         'Get-IntuneUnassignedPolicy'
+        'Get-IntuneScopeTagReport'
         'Get-IntuneEmptyGroup'
         'Compare-IntuneGroupAssignment'
         'Get-IntuneFailedAssignment'
@@ -48,6 +49,24 @@
             ProjectUri   = 'https://github.com/ugurkocde/IntuneAssignmentChecker'
             IconUri      = ''
             ReleaseNotes = @'
+Unreleased:
+- Cover Intune Properties Catalog (inventory) policies across user, group, device, all-policies, search, unassigned, effective, snapshot, CSV and HTML results (issue #146).
+- Suppress permission warnings when scanning unavailable optional categories such as Properties Catalog.
+- Skip CSV exports with zero results without creating a file.
+- Add -AppendDateToFileName to New-IntuneHTMLReport and Invoke-IntuneAssignmentChecker to append _yyyyMMdd to the HTML report (and derived CSV) file name (issue #145).
+- Add Get-IntuneScopeTagReport (menu option 17, -ShowScopeTagReport) to list every scope tag with item counts and every item with a deleted, missing, or specific scope tag, with -ScopeTagStatus filtering, CSV export, PassThru, and a Scope Tags section in the HTML report (issue #147).
+- Detect PowerShell ConstrainedLanguage mode at import and stop with a clear message explaining how to allow the module through App Control/AppLocker; document the limitation in the README (issue #148).
+
+Security:
+- Neutralize spreadsheet formula prefixes (including line-feed and full-width characters) in CSV, Excel, comparison and HTML exports; HTML table export buttons now escape formulas.
+- URL-encode group and device name OData filters in lookups and comparisons.
+- Strip terminal control characters from tenant-derived text shown in console tables.
+- Insert report content into the HTML template literally so special character sequences in names are preserved.
+- Cap Retry-After delays at 300 seconds and bound failure-report paging at 1000 pages.
+- Map Microsoft Graph's misspelled endpointDetectionReponse intent template subtype to the EDR family.
+- Pin Chart.js to 4.6.3 and add Subresource Integrity to all external scripts in HTML reports.
+- Pin release workflow module versions and stop persisting checkout credentials.
+
 Version 4.4.0:
 - Centralize every Microsoft Graph call behind a beta-only transport with automatic paging, bounded retry/backoff, nextLink validation, and structured error metadata (issue #136).
 - Add schema-versioned IntuneAssignmentChecker.AssignmentRecord objects and non-interactive -PassThru output to the primary assignment and policy-search cmdlets (issue #137).

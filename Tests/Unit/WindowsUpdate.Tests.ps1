@@ -72,6 +72,13 @@ Describe 'Windows Update assignment coverage' {
         $assignments[0].Reason | Should -BeExactly 'Direct Exclusion'
     }
 
+    It 'builds the standard assignments endpoint for Properties Catalog inventory policies' {
+        @(Get-IntuneAssignments -EntityType inventoryPolicies -EntityId profile-1) | Should -HaveCount 3
+        Should -Invoke Invoke-IACGraphRequest -Exactly 1 -ParameterFilter {
+            $Uri -eq 'https://graph.test/beta/deviceManagement/inventoryPolicies(''profile-1'')/assignments'
+        }
+    }
+
     It 'wires every workload through all required presentation and export surfaces' {
         $moduleRoot = Join-Path $PSScriptRoot '../../Module/IntuneAssignmentChecker'
         $paths = @(
@@ -84,7 +91,7 @@ Describe 'Windows Update assignment coverage' {
         )
         foreach ($path in $paths) {
             $source = Get-Content -Raw (Join-Path $moduleRoot $path)
-            foreach ($bucket in @('WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies')) {
+            foreach ($bucket in @('WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'PropertiesCatalog')) {
                 $source | Should -Match ([regex]::Escape($bucket))
             }
         }

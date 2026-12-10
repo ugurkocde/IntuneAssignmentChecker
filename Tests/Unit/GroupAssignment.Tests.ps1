@@ -8,6 +8,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'Get-Separator.ps1')
     . (Join-Path $modulePrivate 'Get-PolicyPlatform.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'ConvertTo-IACConsoleSafeText.ps1')
     . (Join-Path $modulePrivate 'ConvertTo-IntuneGroupInfo.ps1')
     . (Join-Path $modulePrivate 'Show-CategoryResultTable.ps1')
     . (Join-Path $modulePrivate 'Get-AppProtectionAssignmentUri.ps1')
@@ -124,6 +125,15 @@ Describe 'Show-CategoryResultTable' {
         @($script:consoleLines | Where-Object { $_ -like 'White|Display Name *' }).Count | Should -Be 1
         @($script:consoleLines | Where-Object { $_ -like 'White|Name Only *' }).Count | Should -Be 1
         @($script:consoleLines | Where-Object { $_ -like 'White|Unnamed Profile *' }).Count | Should -Be 1
+    }
+
+    It 'never writes terminal escape sequences from tenant-controlled text' {
+        $esc = [string][char]27
+        $items = @([PSCustomObject]@{ id = "p1$esc[2J"; displayName = "Evil$esc]0;owned"; AssignmentReason = "Direct$esc[31m"; roleScopeTagIds = @() })
+        Show-CategoryResultTable -Title 'Policies' -Items $items
+
+        @($script:consoleLines | Where-Object { $_ -like "*$esc*" }) | Should -HaveCount 0
+        @($script:consoleLines | Where-Object { $_ -like 'White|Evil?]0;owned *' }).Count | Should -Be 1
     }
 
     It 'uses a caller-provided GetName scriptblock' {
@@ -267,7 +277,7 @@ Describe 'Get-IntuneGroupAssignment' {
                         mailEnabled = $true; securityEnabled = $false; mail = 'messaging@contoso.com'
                     })
             }
-        } -ParameterFilter { $Uri -like '*/beta/groups?*displayName eq*' }
+        } -ParameterFilter { $Uri -like '*/beta/groups?*displayName%20eq*' }
 
         Get-IntuneGroupAssignment -GroupNames 'Messaging Team' -IncludeNestedGroups
 
@@ -278,6 +288,18 @@ Describe 'Get-IntuneGroupAssignment' {
         Should -Invoke Invoke-IACGraphRequest -Exactly 1 -ParameterFilter {
             $Uri -like '*/beta/groups?*' -and
             $Uri -match '\$select=id,displayName,groupTypes,mailEnabled,securityEnabled,mail'
+        }
+    }
+
+    It 'URL-encodes the group name OData filter' {
+        Mock Read-Host { 'n' }
+
+        Get-IntuneGroupAssignment -GroupNames "A&B#C+D'E" | Out-Null
+
+        $expected = [uri]::EscapeDataString("displayName eq 'A&B#C+D''E'")
+        Should -Invoke Invoke-IACGraphRequest -ParameterFilter { $Uri -like "*/beta/groups?`$filter=$expected&*" }
+        Should -Invoke Read-Host -Exactly 1 -ParameterFilter {
+            $Prompt -eq 'Include assignments inherited from parent groups? (y/n)'
         }
     }
 
