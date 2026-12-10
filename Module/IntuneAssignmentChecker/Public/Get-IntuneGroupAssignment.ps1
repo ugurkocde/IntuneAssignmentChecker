@@ -194,6 +194,10 @@ function Get-IntuneGroupAssignment {
             # maps the normalized assignments to Direct/Inherited reason strings via the parent map.
             $assignmentReasons = @(Get-GroupAssignmentReasons -Assignments $ctx.Assignments -DirectGroupId $groupId -ParentGroupMap $parentGroupMap)
             if ($assignmentReasons.Count -gt 0) {
+                if ($ctx.Category.Platform) {
+                    $entity = $entity.PSObject.Copy()
+                    $entity | Add-Member -NotePropertyName 'CategoryPlatform' -NotePropertyValue $ctx.Category.Platform -Force
+                }
                 $entity | Add-Member -NotePropertyName 'AssignmentReason' -NotePropertyValue ($assignmentReasons -join "; ") -Force
                 $ctx.Buckets[$ctx.Category.BucketKeys[0]].Add($entity)
             }

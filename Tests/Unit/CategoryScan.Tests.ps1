@@ -564,23 +564,26 @@ Describe 'Get-IntuneCategoryDefinition' {
         @($categories | Where-Object { $_.BucketOnly }).Id | Should -Be @('DeploymentProfiles', 'ESPProfiles')
     }
 
-    It 'returns 24 categories including Windows Update, Imported Administrative Templates, Autopilot and ESP for GroupContext' {
+    It 'returns 25 categories including Windows Update, Imported Administrative Templates, macOS shell scripts, Autopilot and ESP for GroupContext' {
         $categories = Get-IntuneCategoryDefinition -Audience GroupContext
-        @($categories).Count | Should -Be 24
+        @($categories).Count | Should -Be 25
         @($categories | Where-Object { $_.BucketOnly }).Count | Should -Be 0
+        $categories.Id | Should -Contain 'ShellScripts'
         $categories.Id | Should -Contain 'DeploymentProfiles'
         $categories.Id | Should -Contain 'ESPProfiles'
     }
 
-    It 'returns 23 categories without Applications for AllPolicies' {
+    It 'returns 24 categories including macOS shell scripts and without Applications for AllPolicies' {
         $categories = Get-IntuneCategoryDefinition -Audience AllPolicies
-        @($categories).Count | Should -Be 23
+        @($categories).Count | Should -Be 24
+        $categories.Id | Should -Contain 'ShellScripts'
         $categories.Id | Should -Not -Contain 'Applications'
     }
 
-    It 'returns 24 categories with a shared SearchResults bucket for Search' {
+    It 'returns 25 categories with a shared SearchResults bucket for Search' {
         $categories = Get-IntuneCategoryDefinition -Audience Search
-        @($categories).Count | Should -Be 24
+        @($categories).Count | Should -Be 25
+        $categories.Id | Should -Contain 'ShellScripts'
         foreach ($category in $categories) {
             $category.BucketKeys | Should -Be @('SearchResults')
         }

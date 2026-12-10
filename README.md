@@ -622,6 +622,7 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
    - View all policies and apps assigned to specific groups
    - Supports checking multiple groups
    - Shows assignment types (Include/Exclude)
+   - Includes macOS shell scripts under Platform Scripts. They also appear in **Show All Policies and Their Assignments** and in policy search.
    - Recognizes Microsoft 365, security, mail-enabled security, and distribution groups
    - Shows group type, assigned/dynamic membership, and mail address in the console and CSV export
    - Covers Intune policy and app assignments only; Exchange, Teams, SharePoint, and other Microsoft 365 service policies/content are outside this module's scope
