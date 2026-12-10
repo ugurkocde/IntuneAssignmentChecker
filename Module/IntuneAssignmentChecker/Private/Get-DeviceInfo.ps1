@@ -7,7 +7,8 @@ function Get-DeviceInfo {
 
     $selectProps = "id,displayName,operatingSystem,operatingSystemVersion,managementType,deviceOwnership,trustType,isCompliant,isManaged,approximateLastSignInDateTime,manufacturer,model,enrollmentProfileName"
     $escapedName = $DeviceName -replace "'", "''"
-    $deviceUri = "$script:GraphEndpoint/beta/devices?`$filter=displayName eq '$escapedName'&`$select=$selectProps"
+    $encodedFilter = [uri]::EscapeDataString("displayName eq '$escapedName'")
+    $deviceUri = "$script:GraphEndpoint/beta/devices?`$filter=$encodedFilter&`$select=$selectProps"
     try {
         $deviceResponse = Invoke-IACGraphRequest -Uri $deviceUri -Method Get
     }
