@@ -42,7 +42,7 @@ function Get-IntuneAllDevicesAssignment {
             'DeviceConfigurations', 'ImportedAdministrativeTemplates', 'SettingsCatalog', 'CompliancePolicies', 'AppProtectionPolicies',
             'AppConfigurationPolicies', 'Applications', 'PlatformScripts', 'HealthScripts',
             'DeploymentProfiles', 'ESPProfiles',
-            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies',
+            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'PropertiesCatalog',
             'ESAntivirus', 'ESDiskEncryption', 'ESFirewall', 'ESEndpointDetection', 'ESAttackSurface', 'ESAccountProtection')) {
         $categoryById[$id]
     }
@@ -139,6 +139,7 @@ function Get-IntuneAllDevicesAssignment {
         @{ Bucket = 'WindowsQualityUpdates'; Header = 'Windows Quality Update Profiles'; Empty = 'Windows Quality Update Profiles'; Line = { param($item) "Quality Update Profile Name: $(Get-NamePreferringDisplayName $item), Profile ID: $($item.id)" } }
         @{ Bucket = 'WindowsDriverUpdates'; Header = 'Windows Driver Update Profiles'; Empty = 'Windows Driver Update Profiles'; Line = { param($item) "Driver Update Profile Name: $(Get-NamePreferringDisplayName $item), Profile ID: $($item.id)" } }
         @{ Bucket = 'WindowsQualityUpdatePolicies'; Header = 'Windows Quality Update Policies'; Empty = 'Windows Quality Update Policies'; Line = { param($item) "Quality Update Policy Name: $(Get-NamePreferringDisplayName $item), Policy ID: $($item.id)" } }
+        @{ Bucket = 'PropertiesCatalog'; Header = 'Properties Catalog Policies'; Empty = 'Properties Catalog Policies'; Line = { param($item) "Properties Catalog Policy Name: $(Get-NamePreferringDisplayName $item), Policy ID: $($item.id)" } }
     )
 
     foreach ($spec in $displaySpecs) {
@@ -159,7 +160,7 @@ function Get-IntuneAllDevicesAssignment {
             'AppConfigurationPolicies', 'PlatformScripts', 'HealthScripts', 'Applications',
             'ESAntivirus', 'ESDiskEncryption', 'ESFirewall', 'ESEndpointDetection', 'ESAttackSurface', 'ESAccountProtection',
             'DeploymentProfiles', 'ESPProfiles', 'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates',
-            'WindowsQualityUpdatePolicies')) {
+            'WindowsQualityUpdatePolicies', 'PropertiesCatalog')) {
         $categoryById[$id]
     }
     Add-CategoryExportData -ExportData $exportData -Categories $exportCategories -Buckets $allDevicesAssignments -AssignmentReason "All Devices"

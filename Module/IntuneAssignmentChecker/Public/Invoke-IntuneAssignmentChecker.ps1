@@ -64,6 +64,9 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Generate only the HTML report without its CSV companion")]
         [switch]$NoCSVReport,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Append the current date (_yyyyMMdd) to the HTML report file name and its CSV companion")]
+        [switch]$AppendDateToFileName,
+
         [Parameter(Mandatory = $false, HelpMessage = "Show policies and apps without assignments")]
         [switch]$ShowPoliciesWithoutAssignments,
 
@@ -112,6 +115,13 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Show all policies that would apply to a User on a specific Device")]
         [switch]$CheckUserAndDevice,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Report items by scope tag, including deleted and missing scope tags")]
+        [switch]$ShowScopeTagReport,
+
+        [Parameter(Mandatory = $false, HelpMessage = "Scope tag report: which items to list (All, Issues, Deleted, Missing)")]
+        [ValidateSet("All", "Issues", "Deleted", "Missing")]
+        [string]$ScopeTagStatus,
+
         # ── Common output options ─────────────────────────────────────────
         [Parameter(Mandatory = $false, HelpMessage = "Export results to CSV")]
         [switch]$ExportToCSV,
@@ -152,10 +162,11 @@ function Invoke-IntuneAssignmentChecker {
     elseif ($SearchPolicy)             { $parameterMode = $true; $selectedOption = '14' }
     elseif ($SearchSetting)            { $parameterMode = $true; $selectedOption = '15' }
     elseif ($CheckUserAndDevice)       { $parameterMode = $true; $selectedOption = '16' }
+    elseif ($ShowScopeTagReport)       { $parameterMode = $true; $selectedOption = '17' }
     elseif ($SearchSettingDeep)        { $parameterMode = $true; $selectedOption = '18' }
 
     # Any report output option implies GenerateHTMLReport.
-    if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport)) {
+    if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport -or $AppendDateToFileName)) {
         $parameterMode  = $true
         $selectedOption = '7'
     }
@@ -234,6 +245,7 @@ function Invoke-IntuneAssignmentChecker {
                 if ($HTMLReportPath) { $reportParams['HTMLReportPath'] = $HTMLReportPath }
                 if ($CSVReportPath)  { $reportParams['CSVReportPath'] = $CSVReportPath }
                 if ($NoCSVReport)    { $reportParams['NoCSVReport'] = $true }
+                if ($AppendDateToFileName) { $reportParams['AppendDateToFileName'] = $true }
                 New-IntuneHTMLReport @reportParams
             }
             '8' {
@@ -298,6 +310,18 @@ function Invoke-IntuneAssignmentChecker {
                     -ExportToCSV:$ExportToCSV `
                     -ExportPath $ExportPath `
                     -ScopeTagFilter $ScopeTagFilter
+            }
+            '17' {
+                # -ScopeTagStatus is only passed when supplied, so the interactive menu can prompt for it.
+                $scopeTagReportParams = @{
+                    ExportToCSV    = $ExportToCSV
+                    ExportPath     = $ExportPath
+                    ScopeTagFilter = $ScopeTagFilter
+                }
+                if ($PSBoundParameters.ContainsKey('ScopeTagStatus')) {
+                    $scopeTagReportParams['ScopeTagStatus'] = $ScopeTagStatus
+                }
+                Get-IntuneScopeTagReport @scopeTagReportParams
             }
             '18' {
                 $deepKeyword = $SettingKeyword
