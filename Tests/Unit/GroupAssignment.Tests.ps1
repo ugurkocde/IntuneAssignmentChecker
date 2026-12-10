@@ -504,6 +504,7 @@ Describe 'Get-IntuneGroupAssignment' {
     It 'shows macOS and the existing Windows platform value in the same Platform Scripts section' {
         $script:consoleLines = [System.Collections.Generic.List[string]]::new()
         Mock Write-Host { $script:consoleLines.Add([string]$Object) }
+        Mock Read-Host { 'n' }
         Mock Get-IntuneEntities {
             if ($EntityType -eq 'deviceManagementScripts') {
                 [PSCustomObject]@{ id = 'ps-1'; displayName = 'Windows Script' }
@@ -522,5 +523,6 @@ Describe 'Get-IntuneGroupAssignment' {
         $sectionHeader | Should -BeGreaterOrEqual 0
         $script:consoleLines[$sectionHeader + 4] | Should -Match '^Windows Script\s+Unknown\s'
         $script:consoleLines[$sectionHeader + 5] | Should -Match '^Mac Script\s+macOS\s'
+        Should -Invoke Read-Host -Exactly 1 -ParameterFilter { $Prompt -eq 'Include assignments inherited from parent groups? (y/n)' }
     }
 }
