@@ -103,6 +103,12 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Search for a setting keyword across all Settings Catalog policies")]
         [switch]$SearchSetting,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Deep search configured setting names and values across policy families")]
+        [switch]$SearchSettingDeep,
+
+        [Parameter(Mandatory = $false, HelpMessage = "Exclude device compliance policies from deep search")]
+        [switch]$ExcludeComplianceFromDeepSearch,
+
         [Parameter(Mandatory = $false, HelpMessage = "Setting keyword to search for")]
         [string]$SettingKeyword,
 
@@ -157,6 +163,7 @@ function Invoke-IntuneAssignmentChecker {
     elseif ($SearchSetting)            { $parameterMode = $true; $selectedOption = '15' }
     elseif ($CheckUserAndDevice)       { $parameterMode = $true; $selectedOption = '16' }
     elseif ($ShowScopeTagReport)       { $parameterMode = $true; $selectedOption = '17' }
+    elseif ($SearchSettingDeep)        { $parameterMode = $true; $selectedOption = '18' }
 
     # Any report output option implies GenerateHTMLReport.
     if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport -or $AppendDateToFileName)) {
@@ -316,6 +323,28 @@ function Invoke-IntuneAssignmentChecker {
                 }
                 Get-IntuneScopeTagReport @scopeTagReportParams
             }
+            '18' {
+                $deepKeyword = $SettingKeyword
+                if ([string]::IsNullOrWhiteSpace($deepKeyword)) {
+                    $deepKeyword = Read-Host 'Search configured settings for keyword (blank to cancel)'
+                }
+                if ([string]::IsNullOrWhiteSpace($deepKeyword)) {
+                    Write-Host 'Deep setting search cancelled.' -ForegroundColor Yellow
+                    break
+                }
+
+                $excludeCompliance = $ExcludeComplianceFromDeepSearch
+                if (-not $parameterMode) {
+                    $includeAnswer = Read-Host 'Include device compliance policies? (Y/n)'
+                    $excludeCompliance = $includeAnswer -match '^(?i:n|no)$'
+                }
+
+                Search-IntuneSettingDeep `
+                    -Keyword $deepKeyword `
+                    -ExcludeCompliance:$excludeCompliance `
+                    -ExportToCSV:$ExportToCSV `
+                    -ExportPath $ExportPath
+            }
             {$_ -eq 'T' -or $_ -eq 't'} {
                 Switch-Tenant
             }
@@ -338,7 +367,7 @@ function Invoke-IntuneAssignmentChecker {
                 Start-Process "https://github.com/ugurkocde/IntuneAssignmentChecker"
             }
             default {
-                Write-Host "Invalid choice, please select 1-17, T, 98, 99, or 0." -ForegroundColor Red
+                Write-Host "Invalid choice, please select 1-18, T, 98, 99, or 0." -ForegroundColor Red
             }
         }
 
