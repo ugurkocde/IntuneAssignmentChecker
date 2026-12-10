@@ -87,6 +87,7 @@ IntuneAssignmentChecker
 - 📊 Detailed reporting of Configuration Profiles, Compliance Policies, and Applications
 - 🧩 Imported Administrative Template coverage across assignment checks, search, CSV exports, and HTML reports
 - 🔄 Windows Update for Business coverage for Feature Update, Quality Update, and Driver Update profiles plus Quality Update policies
+- 🏷️ Properties Catalog (inventory) policy coverage across assignment checks, search, unassigned policies, CSV exports, and HTML reports
 - 👥 First-class Microsoft 365 group recognition with group type, membership mode, and mail address in group assignment checks and exports
 - 📈 Interactive HTML reports with charts and filterable tables
 
@@ -130,6 +131,8 @@ Your Entra ID application registration needs these permissions:
 | DeviceManagementScripts.Read.All | Application | Read device management and health scripts |
 | CloudPC.Read.All | Application | Read Windows 365 Cloud PC provisioning policies and settings |
 | DeviceManagementRBAC.Read.All | Application | Read role scope tags for scope tag display and filtering |
+
+Properties Catalog policies use the existing `DeviceManagementConfiguration.Read.All` permission (no new permission). The category is optional: tenants where it is unavailable are skipped without failing the run.
 
 For interactive authentication, IntuneAssignmentChecker automatically requests the delegated versions of these permissions during sign-in. Administrator consent is still required.
 

@@ -49,6 +49,8 @@
             IconUri      = ''
             ReleaseNotes = @'
 Unreleased:
+- Cover Intune Properties Catalog (inventory) policies across user, group, device, all-policies, search, unassigned, effective, snapshot, CSV and HTML results (issue #146).
+- Suppress permission warnings when scanning unavailable optional categories such as Properties Catalog.
 - Skip CSV exports with zero results without creating a file.
 
 Security:

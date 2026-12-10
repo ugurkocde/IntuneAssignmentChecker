@@ -216,7 +216,7 @@ function Test-IntuneGroupRemoval {
             'AppConfigurationPolicies', 'Applications', 'PlatformScripts', 'HealthScripts',
             'ESAntivirus', 'ESDiskEncryption', 'ESFirewall', 'ESEndpointDetection',
             'ESAttackSurface', 'ESAccountProtection', 'DeploymentProfiles', 'ESPProfiles',
-            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies',
+            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'PropertiesCatalog',
             'CloudPCProvisioningPolicies', 'CloudPCUserSettings')) {
         $categoryIndex[$id].BucketOnly = $false
         $categoryIndex[$id]
