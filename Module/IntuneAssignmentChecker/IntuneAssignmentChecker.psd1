@@ -49,7 +49,20 @@
             IconUri      = ''
             ReleaseNotes = @'
 Unreleased:
+- Cover Intune Properties Catalog (inventory) policies across user, group, device, all-policies, search, unassigned, effective, snapshot, CSV and HTML results (issue #146).
+- Suppress permission warnings when scanning unavailable optional categories such as Properties Catalog.
+- Skip CSV exports with zero results without creating a file.
 - Add -AppendDateToFileName to New-IntuneHTMLReport and Invoke-IntuneAssignmentChecker to append _yyyyMMdd to the HTML report (and derived CSV) file name (issue #145).
+
+Security:
+- Neutralize spreadsheet formula prefixes (including line-feed and full-width characters) in CSV, Excel, comparison and HTML exports; HTML table export buttons now escape formulas.
+- URL-encode group and device name OData filters in lookups and comparisons.
+- Strip terminal control characters from tenant-derived text shown in console tables.
+- Insert report content into the HTML template literally so special character sequences in names are preserved.
+- Cap Retry-After delays at 300 seconds and bound failure-report paging at 1000 pages.
+- Map Microsoft Graph's misspelled endpointDetectionReponse intent template subtype to the EDR family.
+- Pin Chart.js to 4.6.3 and add Subresource Integrity to all external scripts in HTML reports.
+- Pin release workflow module versions and stop persisting checkout credentials.
 
 Version 4.4.0:
 - Centralize every Microsoft Graph call behind a beta-only transport with automatic paging, bounded retry/backoff, nextLink validation, and structured error metadata (issue #136).

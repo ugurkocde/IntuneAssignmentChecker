@@ -170,6 +170,7 @@ function Get-IntuneUserDeviceAssignment {
         WindowsQualityUpdates       = [System.Collections.ArrayList]::new()
         WindowsDriverUpdates        = [System.Collections.ArrayList]::new()
         WindowsQualityUpdatePolicies = [System.Collections.ArrayList]::new()
+        PropertiesCatalog           = [System.Collections.ArrayList]::new()
     }
 
     # Helper: standard fetch -> resolve -> classify pattern for generic categories
@@ -323,6 +324,7 @@ function Get-IntuneUserDeviceAssignment {
             & $processGeneric "windowsQualityUpdateProfiles" "WindowsQualityUpdates" -SkipPlatformCheck -Quiet
             & $processGeneric "windowsDriverUpdateProfiles" "WindowsDriverUpdates" -SkipPlatformCheck -Quiet
             & $processGeneric "windowsQualityUpdatePolicies" "WindowsQualityUpdatePolicies" -SkipPlatformCheck -Quiet
+            & $processGeneric "inventoryPolicies" "PropertiesCatalog" -SkipPlatformCheck -Quiet
         }
         catch { Write-Verbose "Skipping an optional Cloud PC or Windows Update workload: $($_.Exception.Message)" }
     }
@@ -525,6 +527,7 @@ function Get-IntuneUserDeviceAssignment {
         WindowsQualityUpdates       = "Windows Quality Update Profiles"
         WindowsDriverUpdates        = "Windows Driver Update Profiles"
         WindowsQualityUpdatePolicies = "Windows Quality Update Policies"
+        PropertiesCatalog           = "Properties Catalog Policies"
     }
 
     $totalEffective = 0
@@ -542,15 +545,16 @@ function Get-IntuneUserDeviceAssignment {
         foreach ($item in $items) {
             $name = if (-not [string]::IsNullOrWhiteSpace($item.displayName)) { $item.displayName } else { $item.name }
             if (-not $name) { $name = "Unnamed" }
+            $name = ConvertTo-IACConsoleSafeText $name
             if ($name.Length -gt 42) { $name = $name.Substring(0, 39) + "..." }
 
-            $src = if ($item.Source) { $item.Source } else { "-" }
+            $src = ConvertTo-IACConsoleSafeText $(if ($item.Source) { $item.Source } else { "-" })
             if ($src.Length -gt 19) { $src = $src.Substring(0, 16) + "..." }
 
-            $reason = if ($item.AssignmentReason) { $item.AssignmentReason } else { "-" }
+            $reason = ConvertTo-IACConsoleSafeText $(if ($item.AssignmentReason) { $item.AssignmentReason } else { "-" })
             if ($reason.Length -gt 27) { $reason = $reason.Substring(0, 24) + "..." }
 
-            $id = if ($item.id) { $item.id } else { "-" }
+            $id = ConvertTo-IACConsoleSafeText $(if ($item.id) { $item.id } else { "-" })
             if ($id.Length -gt 17) { $id = $id.Substring(0, 14) + "..." }
 
             $color = if ($src -eq 'Excluded') { 'Red' } else { 'White' }
@@ -601,6 +605,7 @@ function Get-IntuneUserDeviceAssignment {
     Add-ExportData -ExportData $exportData -Category "Windows Quality Update Profile"        -Items $relevantPolicies.WindowsQualityUpdates       -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
     Add-ExportData -ExportData $exportData -Category "Windows Driver Update Profile"         -Items $relevantPolicies.WindowsDriverUpdates        -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
     Add-ExportData -ExportData $exportData -Category "Windows Quality Update Policy"         -Items $relevantPolicies.WindowsQualityUpdatePolicies -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
+    Add-ExportData -ExportData $exportData -Category "Properties Catalog Policy"             -Items $relevantPolicies.PropertiesCatalog           -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
 
     Export-ResultsIfRequested -ExportData $exportData -DefaultFileName "IntuneUserDeviceAssignments.csv" -ForceExport:$ExportToCSV -CustomExportPath $ExportPath -ExportToCSV:$ExportToCSV -ParameterMode:$parameterMode
 }

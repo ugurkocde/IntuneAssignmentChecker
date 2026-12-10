@@ -60,23 +60,27 @@ BeforeAll {
 Describe 'Get-IntuneEntities optional workload diagnostics' {
     BeforeEach {
         $script:GraphEndpoint = 'https://graph.test'
-        Mock Write-Warning {}
     }
 
-    It 'still warns for permission failures when Quiet is requested' {
+    It 'suppresses optional permission warnings only when Quiet is requested' {
         Mock Invoke-IACGraphRequest {
-            $exception = [System.Exception]::new('HTTP 403 Forbidden')
+            $exception = [System.Exception]::new('Forbidden')
             $exception.Data['StatusCode'] = 403
             $exception.Data['GraphErrorCode'] = 'Authorization_RequestDenied'
             throw $exception
         }
 
-        @(Get-IntuneEntities -EntityType 'windowsFeatureUpdateProfiles' -Quiet) | Should -BeNullOrEmpty
+        $entities = @(Get-IntuneEntities -EntityType 'inventoryPolicies' -Quiet -WarningVariable quietWarnings -WarningAction SilentlyContinue)
+        $entities | Should -HaveCount 0
+        $quietWarnings | Should -BeNullOrEmpty
 
-        Should -Invoke Write-Warning -Exactly 1 -ParameterFilter { $Message -like "Permission denied (403)*" }
+        $null = Get-IntuneEntities -EntityType 'inventoryPolicies' -WarningVariable warnings -WarningAction SilentlyContinue
+        $warnings | Should -HaveCount 1
+        [string]$warnings[0] | Should -BeLike "Permission denied (403) for 'inventoryPolicies'.*"
     }
 
     It 'quietly returns an empty result for an unavailable optional workload' {
+        Mock Write-Warning {}
         Mock Invoke-IACGraphRequest { throw 'HTTP 400 Bad Request' }
 
         @(Get-IntuneEntities -EntityType 'windowsFeatureUpdateProfiles' -Quiet) | Should -BeNullOrEmpty
@@ -258,6 +262,24 @@ Describe 'Invoke-IACGraphRequest' {
         Invoke-IACGraphRequest -Uri '/groups' | Out-Null
 
         Should -Invoke Start-Sleep -Exactly 1 -ParameterFilter { $Seconds -eq 75 }
+    }
+
+    It 'caps an excessive Retry-After delay at 300 seconds' {
+        Mock Invoke-MgGraphRequest {
+            $script:requestCount++
+            if ($script:requestCount -eq 1) {
+                $exception = [System.Exception]::new('HTTP 429 Too Many Requests')
+                $exception | Add-Member -NotePropertyName Response -NotePropertyValue ([PSCustomObject]@{
+                        Headers = [PSCustomObject]@{ 'Retry-After' = '100000' }
+                    })
+                throw $exception
+            }
+            @{ value = @() }
+        }
+
+        Invoke-IACGraphRequest -Uri '/groups' | Out-Null
+
+        Should -Invoke Start-Sleep -Exactly 1 -ParameterFilter { $Seconds -eq 300 }
     }
 
     It 'forwards a POST body only on the first page' {
