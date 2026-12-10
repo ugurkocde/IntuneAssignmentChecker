@@ -165,8 +165,8 @@ function Invoke-IntuneAssignmentChecker {
 
     Connect-IntuneAssignmentChecker @connectParams
 
-    # Abort if connection failed (no Graph context)
-    if (-not (Get-MgContext -ErrorAction SilentlyContinue)) {
+    # Abort if connection setup did not complete or no Graph context exists
+    if ($script:ConnectionSetupIncomplete -or -not (Get-MgContext -ErrorAction SilentlyContinue)) {
         Write-Host "Not connected to Microsoft Graph. Exiting." -ForegroundColor Red
         return
     }

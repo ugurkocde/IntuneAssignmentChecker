@@ -48,6 +48,10 @@
             ProjectUri   = 'https://github.com/ugurkocde/IntuneAssignmentChecker'
             IconUri      = ''
             ReleaseNotes = @'
+Unreleased:
+- Include unassigned policies in HTML reports when Microsoft Graph returns an empty assignment list.
+- Exit the assignment checker when the user cancels connection setup, even if a Graph session already exists.
+
 Version 4.4.0:
 - Centralize every Microsoft Graph call behind a beta-only transport with automatic paging, bounded retry/backoff, nextLink validation, and structured error metadata (issue #136).
 - Add schema-versioned IntuneAssignmentChecker.AssignmentRecord objects and non-interactive -PassThru output to the primary assignment and policy-search cmdlets (issue #137).

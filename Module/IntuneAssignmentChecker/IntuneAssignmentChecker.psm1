@@ -2,6 +2,7 @@
 #Requires -Modules Microsoft.Graph.Authentication
 
 # Module-scoped variables (set by Connect-IntuneAssignmentChecker)
+$script:ConnectionSetupIncomplete = $false
 $script:GraphEndpoint = $null
 $script:GraphEnvironment = $null
 $script:CurrentTenantId = $null
