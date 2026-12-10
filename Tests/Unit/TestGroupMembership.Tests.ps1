@@ -314,7 +314,14 @@ Describe 'Test-IntuneGroupMembership' {
     It 'escapes single quotes in the group name OData filter (F9)' {
         Test-IntuneGroupMembership -UserPrincipalNames 'user1@contoso.com' -SimulateTargetGroup "O'Brien Team"
 
-        Should -Invoke Invoke-IACGraphRequest -Times 1 -Exactly -ParameterFilter { $Uri -like "*displayName eq 'O''Brien Team'*" }
+        Should -Invoke Invoke-IACGraphRequest -Times 1 -Exactly -ParameterFilter { $Uri -like "*displayName%20eq%20%27O%27%27Brien%20Team%27*" }
+    }
+
+    It 'URL-encodes the group name OData filter' {
+        Test-IntuneGroupMembership -UserPrincipalNames 'user1@contoso.com' -SimulateTargetGroup "A&B#C+D'E"
+
+        $expected = [uri]::EscapeDataString("displayName eq 'A&B#C+D''E'")
+        Should -Invoke Invoke-IACGraphRequest -Times 1 -Exactly -ParameterFilter { $Uri -like "*/beta/groups?`$filter=$expected&*" }
     }
 
     It 'emits export categories in the legacy CSV order' {

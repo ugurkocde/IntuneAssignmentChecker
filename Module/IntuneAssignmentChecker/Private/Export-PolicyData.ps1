@@ -7,6 +7,15 @@ function Export-PolicyData {
         [string]$FilePath
     )
 
+    # Neutralize spreadsheet formula prefixes in copies; the caller's objects are left untouched
+    $safeRows = @(foreach ($row in $ExportData) {
+            $safe = [ordered]@{}
+            foreach ($property in $row.PSObject.Properties) {
+                $safe[$property.Name] = ConvertTo-IACCsvSafeValue $property.Value
+            }
+            [PSCustomObject]$safe
+        })
+
     $extension = [System.IO.Path]::GetExtension($FilePath).ToLower()
 
     if ($extension -eq '.xlsx') {
@@ -22,7 +31,7 @@ function Export-PolicyData {
                 catch {
                     Write-Host "Failed to install ImportExcel module. Falling back to CSV export." -ForegroundColor Red
                     $FilePath = [System.IO.Path]::ChangeExtension($FilePath, '.csv')
-                    $ExportData | Export-Csv -Path $FilePath -NoTypeInformation
+                    $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
                     Write-Host "Results exported to $FilePath" -ForegroundColor Green
                     return
                 }
@@ -30,25 +39,25 @@ function Export-PolicyData {
             else {
                 Write-Host "Falling back to CSV export." -ForegroundColor Yellow
                 $FilePath = [System.IO.Path]::ChangeExtension($FilePath, '.csv')
-                $ExportData | Export-Csv -Path $FilePath -NoTypeInformation
+                $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
                 Write-Host "Results exported to $FilePath" -ForegroundColor Green
                 return
             }
         }
 
         try {
-            $ExportData | Export-Excel -Path $FilePath -AutoSize -AutoFilter -WorksheetName "Intune Assignments" -TableName "IntuneAssignments"
+            $safeRows | Export-Excel -Path $FilePath -AutoSize -AutoFilter -WorksheetName "Intune Assignments" -TableName "IntuneAssignments"
             Write-Host "Results exported to $FilePath" -ForegroundColor Green
         }
         catch {
             Write-Host "Failed to export to Excel. Falling back to CSV export." -ForegroundColor Red
             $FilePath = [System.IO.Path]::ChangeExtension($FilePath, '.csv')
-            $ExportData | Export-Csv -Path $FilePath -NoTypeInformation
+            $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
             Write-Host "Results exported to $FilePath" -ForegroundColor Green
         }
     }
     else {
-        $ExportData | Export-Csv -Path $FilePath -NoTypeInformation
+        $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
         Write-Host "Results exported to $FilePath" -ForegroundColor Green
     }
 }

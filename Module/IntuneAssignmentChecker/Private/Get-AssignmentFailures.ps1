@@ -83,7 +83,9 @@ function Get-AssignmentFailures {
 
         foreach ($policy in $configPolicies) {
             $skip = 0
+            $pageCount = 0
             do {
+                $pageCount++
                 $reportBody = @{
                     filter = "(PolicyBaseTypeName eq 'Microsoft.Management.Services.Api.DeviceConfiguration') and (PolicyId eq '$($policy.id)')"
                     select = @("DeviceName", "UPN", "PolicyStatus", "PspdpuLastModifiedTimeUtc")
@@ -110,6 +112,10 @@ function Get-AssignmentFailures {
                             })
                     }
                     $skip += 50
+                }
+                if ($pageCount -ge 1000 -and $response.values -and $response.values.Count -eq 50) {
+                    Write-Warning "Stopped paging failures for policy '$($policy.displayName)' after 1000 pages."
+                    break
                 }
             } while ($response.values -and $response.values.Count -eq 50)
         }
