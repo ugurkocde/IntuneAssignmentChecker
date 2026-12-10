@@ -1,6 +1,15 @@
 #Requires -Version 7.0
 #Requires -Modules Microsoft.Graph.Authentication
 
+# Fail fast outside FullLanguage mode (issue #148). Keep this block free of casts,
+# object construction and .NET method calls: it must run under ConstrainedLanguage.
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    throw ("IntuneAssignmentChecker requires PowerShell FullLanguage mode, but this module is running in '" + $ExecutionContext.SessionState.LanguageMode + "' mode. " +
+        'This usually means App Control for Business (WDAC) or AppLocker is enforcing script restrictions. ' +
+        'Ask your administrator to allow the module in the application control policy (for example, by signing it with a trusted code-signing certificate or adding a publisher or file hash rule) so it runs in FullLanguage, or run it from a management workstation without script enforcement. ' +
+        'See https://github.com/ugurkocde/IntuneAssignmentChecker#constrained-language-mode')
+}
+
 # Module-scoped variables (set by Connect-IntuneAssignmentChecker)
 $script:GraphEndpoint = $null
 $script:GraphEnvironment = $null
