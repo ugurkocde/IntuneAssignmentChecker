@@ -147,12 +147,12 @@ Describe 'Intent template subtype mapping' {
     }
 }
 
-Describe 'External script integrity' {
-    It 'pins every external script to a version with integrity and crossorigin' {
-        $tags = [regex]::Matches($script:htmlExportText, "<script\s[^>]*src=[`"']https://[^>]*>")
-        $tags.Count | Should -BeGreaterOrEqual 9
+Describe 'External report asset integrity' {
+    It 'pins every external stylesheet and script to a version with integrity and crossorigin' {
+        $tags = [regex]::Matches($script:htmlExportText, "<(?:link|script)\s[^>]*(?:href|src)=[`"']https://[^>]*>")
+        $tags.Count | Should -BeGreaterOrEqual 13
         foreach ($tag in $tags) {
-            $tag.Value | Should -Match "src=[`"']https://[^`"']*\d+\.\d+\.\d+"
+            $tag.Value | Should -Match "(?:href|src)=[`"']https://[^`"']*\d+\.\d+\.\d+"
             $tag.Value | Should -Match "integrity=[`"']sha384-[A-Za-z0-9+/]{64}[`"']"
             $tag.Value | Should -Match "crossorigin=[`"']anonymous[`"']"
         }
