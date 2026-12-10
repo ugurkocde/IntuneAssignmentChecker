@@ -153,7 +153,7 @@ function ConvertTo-IntuneCsvSafeValue {
     $text = if ($null -eq $Value) { '' } else { [string]$Value }
     # Quoting alone does not stop spreadsheet formula injection. Prefix tenant-
     # controlled values that spreadsheet applications can interpret as formulas.
-    if ($text -match '^[=+\-@\t\r]') { return "'$text" }
+    if ($text -match '^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]') { return "'$text" }
     return $text
 }
 
@@ -507,14 +507,14 @@ function Export-HTMLReport {
         </div>
     </div>
 
-    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.bootstrap5.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js"></script>
-    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha384-vtXRMe3mGCbOeY7l30aIg8H9p3GdeSe4IFlP6G8JMa7o7lXvnz3GFKzPxzJdPfGK" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/1.11.5/js/jquery.dataTables.min.js" integrity="sha384-ficRBwtap/VLzILv81vIvgp30PoJYnlCm96tPpNYHXAf+h9SIThOZxxIzRUzbpAh" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/1.11.5/js/dataTables.bootstrap5.min.js" integrity="sha384-jIAE3P7Re8BgMkT0XOtfQ6lzZgbDw/02WeRMJvXK3WMHBNynEx5xofqia1OHuGh0" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/buttons/2.2.2/js/dataTables.buttons.min.js" integrity="sha384-WeURKcdkISkUjHZ77+LXthyEWYJMabWHrb2WEz925E9WM6I+yjuZRvUu5l21xbGT" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.bootstrap5.min.js" integrity="sha384-jNcUXv6yq7M8FfgJH7A0+1n8sUGLYankqgQmQ6l1eY9rz31+zCSwXKy7wDiZMamd" crossorigin="anonymous"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.3/jszip.min.js" integrity="sha384-v9EFJbsxLXyYar8TvBV8zu5USBoaOC+ZB57GzCmQiWfgDIjS+wANZMP5gjwMLwGv" crossorigin="anonymous"></script>
+    <script src="https://cdn.datatables.net/buttons/2.2.2/js/buttons.html5.min.js" integrity="sha384-0RqPR2pS8PZtdf2dUWHpI+Um4DsvovzRAZPEZg7lXp4/HhxUBq0Y8VPYBE902L4u" crossorigin="anonymous"></script>
     <script>
         jQuery(document).ready(function() {
             // Initialize DataTables
@@ -522,8 +522,8 @@ function Export-HTMLReport {
                 dom: 'Blfrtip',
                 buttons: [
                     'copyHtml5',
-                    'excelHtml5',
-                    'csvHtml5'
+                    { extend: 'excelHtml5', escapeExcelFormulae: true },
+                    { extend: 'csvHtml5', escapeExcelFormulae: true }
                 ],
                 pageLength: 10,
                 lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
@@ -1283,7 +1283,7 @@ function Export-HTMLReport {
         </div>
     </div>
 </div>
-<script src='https://cdn.jsdelivr.net/npm/chart.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.js' integrity='sha384-TX/f1lZ1ZdNiOfK82U+1WdqZ2ROz/gZ1YoyFc8Dpf0ufPTgbFQHjAG1Ef1U5hGGo' crossorigin='anonymous'></script>
 <script>
     // Policy Distribution Pie Chart
     var ctx1 = document.getElementById('policyDistributionChart').getContext('2d');
@@ -1379,13 +1379,14 @@ function Export-HTMLReport {
 "@
 
     # Final HTML
-    $htmlContent = $htmlTemplate `
-        -replace '<!-- Tab headers will be inserted here -->', $tabHeaders `
-        -replace '<!-- Tab content will be inserted here -->', $tabContent `
-        -replace '<!-- Summary stats will be inserted here -->', $summaryCards `
-        -replace '<!-- Policy overview chart placeholder -->', $chartBlock `
-        -replace '<!-- Scope tag options will be inserted here -->', $scopeTagOptions `
-        -replace '<!-- Platform options will be inserted here -->', $platformOptions
+    # Literal replacement: tenant text must never be interpreted as regex substitutions
+    $htmlContent = $htmlTemplate.
+        Replace('<!-- Tab headers will be inserted here -->', "$tabHeaders").
+        Replace('<!-- Tab content will be inserted here -->', "$tabContent").
+        Replace('<!-- Summary stats will be inserted here -->', "$summaryCards").
+        Replace('<!-- Policy overview chart placeholder -->', "$chartBlock").
+        Replace('<!-- Scope tag options will be inserted here -->', "$scopeTagOptions").
+        Replace('<!-- Platform options will be inserted here -->', "$platformOptions")
 
     # Output file
     $htmlContent | Out-File -FilePath $FilePath -Encoding UTF8

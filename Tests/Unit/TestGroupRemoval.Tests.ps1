@@ -8,6 +8,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'ConvertTo-IntuneGroupInfo.ps1')
     . (Join-Path $modulePrivate 'Get-Separator.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'ConvertTo-IACConsoleSafeText.ps1')
     . (Join-Path $modulePrivate 'Format-AssignmentFilter.ps1')
     . (Join-Path $modulePrivate 'Resolve-AssignmentReason.ps1')
     . (Join-Path $modulePrivate 'Resolve-SimulatedAssignmentDelta.ps1')
@@ -325,7 +326,13 @@ Describe 'Test-IntuneGroupRemoval' {
         It 'escapes single quotes in the group name OData filter' {
             Test-IntuneGroupRemoval -UserPrincipalNames 'user1@contoso.com' -GroupNames "O'Brien Team" | Out-Null
             $groupLookup = @($script:requestedUris | Where-Object { $_ -like '*/beta/groups*' })
-            $groupLookup[0] | Should -Match ([regex]::Escape("displayName eq 'O''Brien Team'"))
+            $groupLookup[0] | Should -Match ([regex]::Escape('displayName%20eq%20%27O%27%27Brien%20Team%27'))
+        }
+
+        It 'URL-encodes the group name OData filter' {
+            Test-IntuneGroupRemoval -UserPrincipalNames 'user1@contoso.com' -GroupNames "A&B#C+D'E" | Out-Null
+            $expected = [uri]::EscapeDataString("displayName eq 'A&B#C+D''E'")
+            @($script:requestedUris | Where-Object { $_ -like "*/beta/groups?`$filter=$expected&*" }) | Should -HaveCount 1
         }
 
         It 'stops when the subject is not a member of the target group' {

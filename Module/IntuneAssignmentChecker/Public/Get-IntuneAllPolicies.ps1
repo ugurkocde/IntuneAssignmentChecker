@@ -38,10 +38,10 @@ function Get-IntuneAllPolicies {
         Write-Host "`n------- $DisplayName -------" -ForegroundColor Cyan
         foreach ($policy in $Policies) {
             $policyName = if (-not [string]::IsNullOrWhiteSpace($policy.displayName)) { $policy.displayName } elseif (-not [string]::IsNullOrWhiteSpace($policy.name)) { $policy.name } else { "Unnamed Profile" }
-            Write-Host "Policy Name: $policyName" -ForegroundColor White
-            Write-Host "Policy ID: $($policy.id)" -ForegroundColor Gray
+            Write-Host "Policy Name: $(ConvertTo-IACConsoleSafeText $policyName)" -ForegroundColor White
+            Write-Host "Policy ID: $(ConvertTo-IACConsoleSafeText $policy.id)" -ForegroundColor Gray
             if ($policy.AssignmentSummary) {
-                Write-Host "Assignments: $($policy.AssignmentSummary)" -ForegroundColor Gray
+                Write-Host "Assignments: $(ConvertTo-IACConsoleSafeText $policy.AssignmentSummary)" -ForegroundColor Gray
             }
             else {
                 Write-Host "No assignments found" -ForegroundColor Yellow

@@ -82,7 +82,8 @@ function Get-IntuneGroupAssignment {
             # Try to find group by display name (single quotes escaped for the OData filter)
             $escapedGroupName = $groupInput -replace "'", "''"
             $groupSelect = 'id,displayName,groupTypes,mailEnabled,securityEnabled,mail'
-            $groupUri = "$script:GraphEndpoint/beta/groups?`$filter=displayName eq '$escapedGroupName'&`$select=$groupSelect"
+            $encodedFilter = [uri]::EscapeDataString("displayName eq '$escapedGroupName'")
+            $groupUri = "$script:GraphEndpoint/beta/groups?`$filter=$encodedFilter&`$select=$groupSelect"
             $groupResponse = Invoke-IACGraphRequest -Uri $groupUri -Method Get
 
             if ($groupResponse.value.Count -eq 0) {
