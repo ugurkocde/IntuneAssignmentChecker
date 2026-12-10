@@ -52,6 +52,7 @@ Unreleased:
 - Cover Intune Properties Catalog (inventory) policies across user, group, device, all-policies, search, unassigned, effective, snapshot, CSV and HTML results (issue #146).
 - Suppress permission warnings when scanning unavailable optional categories such as Properties Catalog.
 - Skip CSV exports with zero results without creating a file.
+- Add -AppendDateToFileName to New-IntuneHTMLReport and Invoke-IntuneAssignmentChecker to append _yyyyMMdd to the HTML report (and derived CSV) file name (issue #145).
 
 Security:
 - Neutralize spreadsheet formula prefixes (including line-feed and full-width characters) in CSV, Excel, comparison and HTML exports; HTML table export buttons now escape formulas.

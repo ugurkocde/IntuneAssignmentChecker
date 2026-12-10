@@ -317,6 +317,63 @@ Describe 'HTML report CSV companion' {
         (Get-Command New-IntuneHTMLReport).Parameters.Keys | Should -Contain 'NoCSVReport'
         (Get-Command Invoke-IntuneAssignmentChecker).Parameters.Keys | Should -Contain 'CSVReportPath'
         (Get-Command Invoke-IntuneAssignmentChecker).Parameters.Keys | Should -Contain 'NoCSVReport'
+        (Get-Command New-IntuneHTMLReport).Parameters.Keys | Should -Contain 'AppendDateToFileName'
+        (Get-Command Invoke-IntuneAssignmentChecker).Parameters.Keys | Should -Contain 'AppendDateToFileName'
+    }
+
+    Context 'Date suffix in report file names' {
+        BeforeEach {
+            # Fixed date for the file-name suffix; other Get-Date calls (report header) stay real.
+            Mock Get-Date { if ($Format) { [datetime]::Now.ToString($Format) } else { [datetime]::Now } }
+            Mock Get-Date { '20260827' } -ParameterFilter { $Format -eq 'yyyyMMdd' }
+        }
+
+        It 'keeps the default file name when the switch is not used' {
+            $directory = Join-Path $TestDrive 'dated-none'
+            New-IntuneHTMLReport -HTMLReportPath $directory
+
+            (Join-Path $directory 'IntuneAssignmentReport.html') | Should -Exist
+            (Join-Path $directory 'IntuneAssignmentReport.csv') | Should -Exist
+            (Join-Path $directory 'IntuneAssignmentReport_20260827.html') | Should -Not -Exist
+        }
+
+        It 'adds the date to the default file name in a directory path and the CSV companion follows' {
+            $directory = Join-Path $TestDrive 'dated-dir'
+            New-IntuneHTMLReport -HTMLReportPath $directory -AppendDateToFileName
+
+            (Join-Path $directory 'IntuneAssignmentReport_20260827.html') | Should -Exist
+            (Join-Path $directory 'IntuneAssignmentReport_20260827.csv') | Should -Exist
+        }
+
+        It 'adds the date before the extension of an explicit HTML path' {
+            $htmlPath = Join-Path $TestDrive 'dated-file/report.html'
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -AppendDateToFileName
+
+            (Join-Path $TestDrive 'dated-file/report_20260827.html') | Should -Exist
+            (Join-Path $TestDrive 'dated-file/report_20260827.csv') | Should -Exist
+            $htmlPath | Should -Not -Exist
+        }
+
+        It 'applies the dated HTML name to a CSV directory but leaves an explicit CSV path unchanged' {
+            $htmlPath = Join-Path $TestDrive 'dated-csv/report.html'
+            $csvDirectory = Join-Path $TestDrive 'dated-csv-central'
+            $csvPath = Join-Path $TestDrive 'dated-csv-explicit/intune.csv'
+
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -CSVReportPath $csvDirectory -AppendDateToFileName
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -CSVReportPath $csvPath -AppendDateToFileName
+
+            (Join-Path $csvDirectory 'report_20260827.csv') | Should -Exist
+            $csvPath | Should -Exist
+            (Join-Path $TestDrive 'dated-csv-explicit/intune_20260827.csv') | Should -Not -Exist
+        }
+
+        It 'works together with HTML-only output' {
+            $htmlPath = Join-Path $TestDrive 'dated-html-only/report.html'
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -NoCSVReport -AppendDateToFileName
+
+            (Join-Path $TestDrive 'dated-html-only/report_20260827.html') | Should -Exist
+            (Join-Path $TestDrive 'dated-html-only/report_20260827.csv') | Should -Not -Exist
+        }
     }
 
     Context 'Invoke-IntuneAssignmentChecker report dispatch' {
@@ -358,6 +415,12 @@ Describe 'HTML report CSV companion' {
             Should -Invoke New-IntuneHTMLReport -Exactly 1 -ParameterFilter {
                 $NoCSVReport -and -not $CSVReportPath
             }
+        }
+
+        It 'passes AppendDateToFileName through and treats it as a report request' {
+            Invoke-IntuneAssignmentChecker -AppendDateToFileName
+
+            Should -Invoke New-IntuneHTMLReport -Exactly 1 -ParameterFilter { $AppendDateToFileName }
         }
 
         It 'rejects contradictory report options before attempting authentication' {
