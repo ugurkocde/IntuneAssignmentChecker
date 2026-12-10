@@ -43,11 +43,12 @@ function Get-IntuneEntities {
     catch {
         $errorMessage = $_.Exception.Message
         $statusCode = if ($_.Exception.Data.Contains('StatusCode')) { $_.Exception.Data['StatusCode'] } else { $null }
-        if ($statusCode -eq 403 -or $errorMessage -match "403|Forbidden|Authorization_RequestDenied") {
-            Write-Warning "Permission denied (403) for '$EntityType'. Ensure admin consent has been granted for the required Graph API permissions. Run 'Connect-MgGraph -Scopes ...' with the necessary scopes or grant admin consent in Azure AD."
+        if ($Quiet) {
+            $status = if ($null -ne $statusCode) { " (HTTP $statusCode)" }
+            Write-Verbose "Skipping unavailable entity set '$EntityType'${status}: $errorMessage"
         }
-        elseif ($Quiet) {
-            Write-Verbose "Skipping unavailable entity set '$EntityType': $errorMessage"
+        elseif ($statusCode -eq 403 -or $errorMessage -match "403|Forbidden|Authorization_RequestDenied") {
+            Write-Warning "Permission denied (403) for '$EntityType'. Ensure admin consent has been granted for the required Graph API permissions. Run 'Connect-MgGraph -Scopes ...' with the necessary scopes or grant admin consent in Azure AD."
         }
         else {
             Write-Warning "Error fetching entities for ${EntityType}: $errorMessage"
