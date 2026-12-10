@@ -66,7 +66,7 @@ function Get-IntuneAssignments {
         # macOS shell scripts return HTTP 400 for the documented /assignments path, in both URI
         # forms. Expanding assignments on the script returns the same assignment objects, including
         # exclusions, which the legacy /groupAssignments list does not mark.
-        $actualAssignmentsUri = "$script:GraphEndpoint/beta/deviceManagement/deviceShellScripts/${EntityId}?`$expand=assignments"
+        $actualAssignmentsUri = "$script:GraphEndpoint/beta/deviceManagement/deviceShellScripts/${EntityId}?`$select=id&`$expand=assignments"
         $assignmentsProperty = 'assignments'
     }
     else {

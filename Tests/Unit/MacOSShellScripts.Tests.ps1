@@ -54,12 +54,12 @@ Describe 'macOS shell script assignment coverage' {
         }
     }
 
-    It 'expands assignments on the script because the assignments navigation path returns HTTP 400' {
+    It 'selects only the script ID while expanding assignments because the assignments navigation path returns HTTP 400' {
         $assignments = @(Get-IntuneAssignments -EntityType deviceShellScripts -EntityId 'script-1')
 
         $assignments | Should -HaveCount 4
         Should -Invoke Invoke-IACGraphRequest -Exactly 1 -ParameterFilter {
-            $Uri -eq 'https://graph.test/beta/deviceManagement/deviceShellScripts/script-1?$expand=assignments' -and $Method -eq 'Get'
+            $Uri -eq 'https://graph.test/beta/deviceManagement/deviceShellScripts/script-1?$select=id&$expand=assignments' -and $Method -eq 'Get'
         }
         Should -Invoke Invoke-IACGraphRequest -Exactly 0 -ParameterFilter { $Uri -like '*/assignments' -or $Uri -like '*groupAssignments*' }
         Should -Invoke Write-Warning -Exactly 0
