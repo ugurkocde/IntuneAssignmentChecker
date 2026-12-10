@@ -22,12 +22,15 @@ function Search-IntuneSettingDeep {
     Text to find in setting names, friendly names, and configured values. Matching is
     case-insensitive and also ignores spaces and punctuation.
 
-    .PARAMETER ExportPath
-    Optional CSV path. Scan errors are written beside it with an .errors.csv extension.
+    .PARAMETER ExportToCSV
+    Exports matching settings using the shared export flow. When a CSV is written,
+    any scan errors are written beside it with an .errors.csv extension.
 
-    .PARAMETER IncludeCompliance
-    Includes device compliance policies. Enabled by default; use -IncludeCompliance:$false
-    to exclude them.
+    .PARAMETER ExportPath
+    Optional destination for -ExportToCSV. When omitted, the export asks for a path.
+
+    .PARAMETER ExcludeCompliance
+    Skips device compliance policies, which are scanned by default.
 
     .PARAMETER IncludePolicyMetadata
     Also returns matches in policy metadata such as IDs, timestamps, and OData types.
@@ -39,10 +42,10 @@ function Search-IntuneSettingDeep {
     Search-IntuneSettingDeep -Keyword 'Audit Group Membership'
 
     .EXAMPLE
-    Search-IntuneSettingDeep -Keyword MicrosoftEntraSSO -ExportPath ./deep-search.csv
+    Search-IntuneSettingDeep -Keyword MicrosoftEntraSSO -ExportToCSV -ExportPath ./deep-search.csv
 
     .EXAMPLE
-    $rows = Search-IntuneSettingDeep -Keyword Telemetry -IncludeCompliance:$false -PassThru
+    $rows = Search-IntuneSettingDeep -Keyword Telemetry -ExcludeCompliance -PassThru
     #>
     [CmdletBinding()]
     param(
@@ -51,10 +54,13 @@ function Search-IntuneSettingDeep {
         [string]$Keyword,
 
         [Parameter()]
+        [switch]$ExportToCSV,
+
+        [Parameter()]
         [string]$ExportPath,
 
         [Parameter()]
-        [switch]$IncludeCompliance,
+        [switch]$ExcludeCompliance,
 
         [Parameter()]
         [switch]$IncludePolicyMetadata,
@@ -70,7 +76,6 @@ function Search-IntuneSettingDeep {
         throw 'Not connected. Run Connect-IntuneAssignmentChecker first.'
     }
 
-    $scanCompliance = if ($PSBoundParameters.ContainsKey('IncludeCompliance')) { [bool]$IncludeCompliance } else { $true }
     $graphBase = $script:GraphEndpoint.TrimEnd('/')
     $definitions = Get-IACSettingDefinitionLookup
     Write-Host "Loaded $($definitions.Count) friendly setting names." -ForegroundColor DarkGray
@@ -78,7 +83,7 @@ function Search-IntuneSettingDeep {
     $state = New-IACDeepSearchState
     $results = [System.Collections.Generic.List[object]]::new()
 
-    foreach ($family in @(Get-IACDeepSearchFamily -IncludeCompliance $scanCompliance)) {
+    foreach ($family in @(Get-IACDeepSearchFamily -IncludeCompliance (-not $ExcludeCompliance))) {
         Write-Host "Scanning $($family.Name)..." -ForegroundColor Cyan
         try {
             $policies = @((Invoke-IACGraphRequest -Uri "$graphBase/beta/$($family.List)" -Method GET).value |
@@ -147,18 +152,16 @@ function Search-IntuneSettingDeep {
         $results | Format-Table PolicyName, SettingName, MatchedValue, PolicyType -AutoSize -Wrap | Out-Host
     }
 
-    if ($ExportPath) {
+    if ($results.Count -gt 0) {
         try {
-            if ($results.Count -gt 0) {
-                Export-IACDeepSearchCsv -InputObject $results.ToArray() -Path $ExportPath
-                Write-Host "Exported $($results.Count) rows to $ExportPath" -ForegroundColor Green
-            }
-            else {
-                Write-Warning 'No matches to export; CSV file not created.'
-            }
-            if ($state.ScanErrors.Count -gt 0) {
-                $errorsPath = [System.IO.Path]::ChangeExtension($ExportPath, '.errors.csv')
-                Export-IACDeepSearchCsv -InputObject $state.ScanErrors.ToArray() -Path $errorsPath
+            $exportData = [System.Collections.ArrayList]@(ConvertTo-IACDeepSearchCsvRow -InputObject $results.ToArray())
+            $csvPath = Export-ResultsIfRequested -ExportData $exportData -DefaultFileName 'IntuneSettingDeepSearch.csv' `
+                -ForceExport:$ExportToCSV -CustomExportPath $ExportPath -ExportToCSV:$ExportToCSV `
+                -ParameterMode:($parameterMode -or $PassThru) -PassThruCsvPath -ErrorAction Stop
+            if ($csvPath -and $state.ScanErrors.Count -gt 0) {
+                $errorsPath = [System.IO.Path]::ChangeExtension($csvPath, '.errors.csv')
+                ConvertTo-IACDeepSearchCsvRow -InputObject $state.ScanErrors.ToArray() |
+                    Export-Csv -LiteralPath $errorsPath -NoTypeInformation -Encoding utf8 -ErrorAction Stop
                 Write-Warning "Scan errors exported to $errorsPath"
             }
         }
