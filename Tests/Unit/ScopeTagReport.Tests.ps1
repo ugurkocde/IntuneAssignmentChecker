@@ -7,11 +7,15 @@ BeforeAll {
 
     foreach ($privateFile in @(
             'Get-ScopeTagNames', 'Get-PolicyPlatform', 'ConvertTo-IACCsvSafeValue', 'Test-ImportedAdministrativeTemplate',
-            'Get-IACNoAssignmentPlaceholder', 'Get-IntuneCategoryDefinition', 'Invoke-IntuneCategoryScan',
+            'Get-IACNoAssignmentPlaceholder', 'Invoke-IntuneCategoryScan',
             'Get-IACScopeTagInventory', 'Show-Menu'
         )) {
         . (Join-Path $modulePrivate "$privateFile.ps1")
     }
+    $categoryRegistry = New-Module -ScriptBlock {
+        param($RegistryPath)
+        . $RegistryPath
+    } -ArgumentList (Join-Path $modulePrivate 'Get-IntuneCategoryDefinition.ps1')
     . (Join-Path $moduleRoot 'html-export.ps1')
     . (Join-Path $moduleRoot 'Public/Get-IntuneScopeTagReport.ps1')
     . (Join-Path $moduleRoot 'Public/New-IntuneHTMLReport.ps1')
@@ -242,11 +246,15 @@ Describe 'Scope tag inventory and report' {
 
         It 'reads optional workloads with their 403 warning suppressed but keeps warnings for required categories' {
             $script:Entities['deviceConfigurations'] = @([PSCustomObject]@{ id = 'cfg-1'; displayName = 'A'; roleScopeTagIds = @('0') })
+            $optionalCount = & $categoryRegistry {
+                @(Get-IntuneCategoryDefinition -Audience Effective | Where-Object { $_.OptionalFeature -and $_.Kind -eq 'Entity' }).Count
+            }
 
             $inventory = Get-IACScopeTagInventory
 
             $inventory.Rows | Should -HaveCount 1
-            Should -Invoke Get-IntuneEntities -Exactly 6 -ParameterFilter { $Quiet -and $WarningAction -eq 'SilentlyContinue' }
+            $optionalCount | Should -BeGreaterThan 0
+            Should -Invoke Get-IntuneEntities -Exactly $optionalCount -ParameterFilter { $Quiet -and $WarningAction -eq 'SilentlyContinue' }
             Should -Invoke Get-IntuneEntities -Exactly 1 -ParameterFilter {
                 $EntityType -eq 'deviceConfigurations' -and $WarningAction -ne 'SilentlyContinue'
             }
