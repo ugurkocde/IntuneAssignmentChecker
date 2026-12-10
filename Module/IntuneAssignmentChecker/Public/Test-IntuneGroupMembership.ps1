@@ -109,7 +109,8 @@ function Test-IntuneGroupMembership {
         # Single quotes escaped for the OData filter (F9)
         $escapedSimGroupName = $simGroupInput -replace "'", "''"
         $simGroupSelect = 'id,displayName,groupTypes,mailEnabled,securityEnabled,mail'
-        $simGroupUri = "$script:GraphEndpoint/beta/groups?`$filter=displayName eq '$escapedSimGroupName'&`$select=$simGroupSelect"
+        $encodedFilter = [uri]::EscapeDataString("displayName eq '$escapedSimGroupName'")
+        $simGroupUri = "$script:GraphEndpoint/beta/groups?`$filter=$encodedFilter&`$select=$simGroupSelect"
         $simGroupResponse = Invoke-IACGraphRequest -Uri $simGroupUri -Method Get
 
         if ($simGroupResponse.value.Count -eq 0) {
@@ -179,7 +180,7 @@ function Test-IntuneGroupMembership {
         @('DeviceConfigurations', 'ImportedAdministrativeTemplates', 'SettingsCatalog', 'CompliancePolicies', 'AppProtectionPolicies', 'AppConfigurationPolicies',
             'Applications', 'PlatformScripts', 'HealthScripts', 'ESAntivirus', 'ESDiskEncryption', 'ESFirewall',
             'ESEndpointDetection', 'ESAttackSurface', 'ESAccountProtection', 'DeploymentProfiles', 'ESPProfiles',
-            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies',
+            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'PropertiesCatalog',
             'CloudPCProvisioningPolicies', 'CloudPCUserSettings') | ForEach-Object { $categoriesById[$_] })
 
     # Legacy conflict-row category labels: registry export labels except these five
