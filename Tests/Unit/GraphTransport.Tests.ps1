@@ -260,6 +260,24 @@ Describe 'Invoke-IACGraphRequest' {
         Should -Invoke Start-Sleep -Exactly 1 -ParameterFilter { $Seconds -eq 75 }
     }
 
+    It 'caps an excessive Retry-After delay at 300 seconds' {
+        Mock Invoke-MgGraphRequest {
+            $script:requestCount++
+            if ($script:requestCount -eq 1) {
+                $exception = [System.Exception]::new('HTTP 429 Too Many Requests')
+                $exception | Add-Member -NotePropertyName Response -NotePropertyValue ([PSCustomObject]@{
+                        Headers = [PSCustomObject]@{ 'Retry-After' = '100000' }
+                    })
+                throw $exception
+            }
+            @{ value = @() }
+        }
+
+        Invoke-IACGraphRequest -Uri '/groups' | Out-Null
+
+        Should -Invoke Start-Sleep -Exactly 1 -ParameterFilter { $Seconds -eq 300 }
+    }
+
     It 'forwards a POST body only on the first page' {
         Mock Invoke-MgGraphRequest {
             if ($Uri -like '*skiptoken=next') { return @{ value = @('two') } }

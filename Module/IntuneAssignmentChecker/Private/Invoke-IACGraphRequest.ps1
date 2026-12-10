@@ -145,7 +145,7 @@ function Invoke-IACGraphRequest {
                     $isConnectionTransient
                 if ($isTransient -and $attempt -le $MaxRetryCount) {
                     $delaySeconds = if ($null -ne $retryAfterSeconds -and $retryAfterSeconds -ge 0) {
-                        $retryAfterSeconds
+                        [math]::Min($retryAfterSeconds, 300)
                     }
                     else {
                         [math]::Min([math]::Pow(2, $attempt - 1), 30)

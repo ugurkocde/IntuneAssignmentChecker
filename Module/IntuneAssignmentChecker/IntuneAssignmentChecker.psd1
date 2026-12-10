@@ -48,6 +48,19 @@
             ProjectUri   = 'https://github.com/ugurkocde/IntuneAssignmentChecker'
             IconUri      = ''
             ReleaseNotes = @'
+Unreleased:
+- Skip CSV exports with zero results without creating a file.
+
+Security:
+- Neutralize spreadsheet formula prefixes (including line-feed and full-width characters) in CSV, Excel, comparison and HTML exports; HTML table export buttons now escape formulas.
+- URL-encode group and device name OData filters in lookups and comparisons.
+- Strip terminal control characters from tenant-derived text shown in console tables.
+- Insert report content into the HTML template literally so special character sequences in names are preserved.
+- Cap Retry-After delays at 300 seconds and bound failure-report paging at 1000 pages.
+- Map Microsoft Graph's misspelled endpointDetectionReponse intent template subtype to the EDR family.
+- Pin Chart.js to 4.6.3 and add Subresource Integrity to all external scripts in HTML reports.
+- Pin release workflow module versions and stop persisting checkout credentials.
+
 Version 4.4.0:
 - Centralize every Microsoft Graph call behind a beta-only transport with automatic paging, bounded retry/backoff, nextLink validation, and structured error metadata (issue #136).
 - Add schema-versioned IntuneAssignmentChecker.AssignmentRecord objects and non-interactive -PassThru output to the primary assignment and policy-search cmdlets (issue #137).

@@ -542,15 +542,16 @@ function Get-IntuneUserDeviceAssignment {
         foreach ($item in $items) {
             $name = if (-not [string]::IsNullOrWhiteSpace($item.displayName)) { $item.displayName } else { $item.name }
             if (-not $name) { $name = "Unnamed" }
+            $name = ConvertTo-IACConsoleSafeText $name
             if ($name.Length -gt 42) { $name = $name.Substring(0, 39) + "..." }
 
-            $src = if ($item.Source) { $item.Source } else { "-" }
+            $src = ConvertTo-IACConsoleSafeText $(if ($item.Source) { $item.Source } else { "-" })
             if ($src.Length -gt 19) { $src = $src.Substring(0, 16) + "..." }
 
-            $reason = if ($item.AssignmentReason) { $item.AssignmentReason } else { "-" }
+            $reason = ConvertTo-IACConsoleSafeText $(if ($item.AssignmentReason) { $item.AssignmentReason } else { "-" })
             if ($reason.Length -gt 27) { $reason = $reason.Substring(0, 24) + "..." }
 
-            $id = if ($item.id) { $item.id } else { "-" }
+            $id = ConvertTo-IACConsoleSafeText $(if ($item.id) { $item.id } else { "-" })
             if ($id.Length -gt 17) { $id = $id.Substring(0, 14) + "..." }
 
             $color = if ($src -eq 'Excluded') { 'Red' } else { 'White' }

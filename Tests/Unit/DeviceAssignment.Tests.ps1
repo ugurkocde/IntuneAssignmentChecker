@@ -8,6 +8,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'Get-Separator.ps1')
     . (Join-Path $modulePrivate 'Get-PolicyPlatform.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'ConvertTo-IACConsoleSafeText.ps1')
     . (Join-Path $modulePrivate 'Format-AssignmentFilter.ps1')
     . (Join-Path $modulePrivate 'Format-AssignmentSummaryLine.ps1')
     . (Join-Path $modulePrivate 'Resolve-AssignmentReason.ps1')
