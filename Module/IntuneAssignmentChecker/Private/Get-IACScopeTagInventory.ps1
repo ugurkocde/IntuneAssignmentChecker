@@ -113,9 +113,12 @@ function Get-IACScopeTagInventory {
 
     # Endpoint Security policies come from configurationPolicies or from the legacy
     # deviceManagement/intents set; the single-item URI differs between them.
-    $intentEntities = [System.Collections.Generic.HashSet[object]]::new([System.Collections.Generic.ReferenceEqualityComparer]::Instance)
+    # Configuration policy IDs and intent IDs are distinct GUIDs, so the ID decides.
+    $intentIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     if ($entityCache.ContainsKey('deviceManagement/intents')) {
-        foreach ($intent in @($entityCache['deviceManagement/intents'])) { [void]$intentEntities.Add($intent) }
+        foreach ($intent in @($entityCache['deviceManagement/intents'])) {
+            if ($null -ne $intent -and -not [string]::IsNullOrWhiteSpace("$($intent.id)")) { [void]$intentIds.Add("$($intent.id)") }
+        }
     }
 
     # 3. Classify every collected item.
@@ -147,7 +150,7 @@ function Get-IACScopeTagInventory {
 
         if ($scopeTagIds.Count -eq 0) {
             $entityHasProperty = Test-ScopeTagProperty -InputObject $entity
-            $confirmationUri = Get-ConfirmationUri -EntityType $category.EntityType -Id $entityId -FromIntents $intentEntities.Contains($entity)
+            $confirmationUri = Get-ConfirmationUri -EntityType $category.EntityType -Id $entityId -FromIntents ($category.Kind -eq 'EndpointSecurity' -and $intentIds.Contains($entityId))
             $confirmed = $null
             $confirmationFailed = $false
             try {
