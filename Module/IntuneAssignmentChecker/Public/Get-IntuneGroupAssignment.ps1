@@ -82,7 +82,8 @@ function Get-IntuneGroupAssignment {
             # Try to find group by display name (single quotes escaped for the OData filter)
             $escapedGroupName = $groupInput -replace "'", "''"
             $groupSelect = 'id,displayName,groupTypes,mailEnabled,securityEnabled,mail'
-            $groupUri = "$script:GraphEndpoint/beta/groups?`$filter=displayName eq '$escapedGroupName'&`$select=$groupSelect"
+            $encodedFilter = [uri]::EscapeDataString("displayName eq '$escapedGroupName'")
+            $groupUri = "$script:GraphEndpoint/beta/groups?`$filter=$encodedFilter&`$select=$groupSelect"
             $groupResponse = Invoke-IACGraphRequest -Uri $groupUri -Method Get
 
             if ($groupResponse.value.Count -eq 0) {
@@ -252,6 +253,7 @@ function Get-IntuneGroupAssignment {
             @{ Title = 'Windows Quality Update Profiles'; Bucket = 'WindowsQualityUpdates'; GetName = $displayNameFirst }
             @{ Title = 'Windows Driver Update Profiles'; Bucket = 'WindowsDriverUpdates'; GetName = $displayNameFirst }
             @{ Title = 'Windows Quality Update Policies'; Bucket = 'WindowsQualityUpdatePolicies'; GetName = $displayNameFirst }
+            @{ Title = 'Properties Catalog Policies'; Bucket = 'PropertiesCatalog'; GetName = $displayNameFirst }
         )
         foreach ($section in $displaySections) {
             $sectionParams = @{
@@ -287,7 +289,7 @@ function Get-IntuneGroupAssignment {
             @{ Ids = @('AppConfigurationPolicies', 'PlatformScripts', 'HealthScripts', 'DeploymentProfiles', 'ESPProfiles',
                     'CloudPCProvisioningPolicies', 'CloudPCUserSettings', 'ESAntivirus', 'ESDiskEncryption', 'ESFirewall',
                     'ESEndpointDetection', 'ESAttackSurface', 'ESAccountProtection', 'WindowsFeatureUpdates', 'WindowsQualityUpdates',
-                    'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'Applications'); Reason = $reasonProperty }
+                    'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'PropertiesCatalog', 'Applications'); Reason = $reasonProperty }
         )
         foreach ($batch in $exportBatches) {
             $batchCategories = foreach ($id in $batch.Ids) { $categories | Where-Object { $_.Id -eq $id } }

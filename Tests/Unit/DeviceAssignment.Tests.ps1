@@ -8,6 +8,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'Get-Separator.ps1')
     . (Join-Path $modulePrivate 'Get-PolicyPlatform.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'ConvertTo-IACConsoleSafeText.ps1')
     . (Join-Path $modulePrivate 'Format-AssignmentFilter.ps1')
     . (Join-Path $modulePrivate 'Format-AssignmentSummaryLine.ps1')
     . (Join-Path $modulePrivate 'Resolve-AssignmentReason.ps1')
@@ -107,7 +108,7 @@ Describe 'Get-IntuneDeviceAssignment' {
             'Endpoint Security - Firewall Profiles', 'Endpoint Security - EDR Profiles',
             'Endpoint Security - ASR Profiles', 'Endpoint Security - Account Protection Profiles',
             'Windows Feature Update Profiles', 'Windows Quality Update Profiles',
-            'Windows Driver Update Profiles', 'Windows Quality Update Policies')
+            'Windows Driver Update Profiles', 'Windows Quality Update Policies', 'Properties Catalog Policies')
         $script:consoleLines | Should -Contain 'No Device Configurations found for this device.'
     }
 

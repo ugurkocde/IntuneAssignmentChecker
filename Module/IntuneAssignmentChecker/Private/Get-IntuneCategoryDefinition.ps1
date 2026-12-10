@@ -62,6 +62,7 @@ function Get-IntuneCategoryDefinition {
         DeviceConfigurations        = @{ Id = 'DeviceConfigurations'; EntityType = 'deviceConfigurations'; BucketKeys = @('DeviceConfigs'); DisplayName = 'Device Configurations'; ExportCategory = 'Device Configuration' }
         ImportedAdministrativeTemplates = @{ Id = 'ImportedAdministrativeTemplates'; EntityType = 'groupPolicyConfigurations'; EntityFilter = $importedAdministrativeTemplateFilter; BucketKeys = @('ImportedAdministrativeTemplates'); DisplayName = 'Imported Administrative Templates'; ExportCategory = 'Imported Administrative Template' }
         SettingsCatalog             = @{ Id = 'SettingsCatalog'; EntityType = 'configurationPolicies'; BucketKeys = @('SettingsCatalog'); DisplayName = 'Settings Catalog Policies'; ExportCategory = 'Settings Catalog Policy' }
+        PropertiesCatalog           = @{ Id = 'PropertiesCatalog'; EntityType = 'inventoryPolicies'; BucketKeys = @('PropertiesCatalog'); DisplayName = 'Properties Catalog Policies'; ExportCategory = 'Properties Catalog Policy'; OptionalFeature = $true }
         CompliancePolicies          = @{ Id = 'CompliancePolicies'; EntityType = 'deviceCompliancePolicies'; BucketKeys = @('CompliancePolicies'); DisplayName = 'Compliance Policies'; ExportCategory = 'Compliance Policy' }
         AppProtectionPolicies       = @{ Id = 'AppProtectionPolicies'; Kind = 'AppProtection'; EntityType = 'deviceAppManagement/managedAppPolicies'; BucketKeys = @('AppProtectionPolicies'); DisplayName = 'App Protection Policies'; ExportCategory = 'App Protection Policy' }
         AppConfigurationPolicies    = @{ Id = 'AppConfigurationPolicies'; EntityType = 'deviceAppManagement/mobileAppConfigurations'; AssignmentEntityType = 'mobileAppConfigurations'; BucketKeys = @('AppConfigurationPolicies'); DisplayName = 'App Configuration Policies'; ExportCategory = 'App Configuration Policy' }
@@ -122,6 +123,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'ImportedAdministrativeTemplates'
                 # UserContext applies no ES exclusion to Settings Catalog (Get-IntuneUserAssignment.ps1:125-133)
                 & $use 'SettingsCatalog'
+                & $use 'PropertiesCatalog'
                 & $use 'CompliancePolicies'
                 & $use 'AppProtectionPolicies'
                 & $use 'AppConfigurationPolicies'
@@ -153,6 +155,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'ImportedAdministrativeTemplates'
                 # DeviceContext applies no ES exclusion to Settings Catalog (Get-IntuneDeviceAssignment.ps1:171-180)
                 & $use 'SettingsCatalog'
+                & $use 'PropertiesCatalog'
                 & $use 'CompliancePolicies'
                 & $use 'AppProtectionPolicies'
                 & $use 'AppConfigurationPolicies'
@@ -179,6 +182,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'DeviceConfigurations'
                 & $use 'ImportedAdministrativeTemplates'
                 & $use 'SettingsCatalog' @{ EntityFilter = $groupSettingsCatalogFilter }
+                & $use 'PropertiesCatalog'
                 & $use 'CompliancePolicies'
                 & $use 'AppProtectionPolicies'
                 & $use 'AppConfigurationPolicies'
@@ -207,6 +211,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'ImportedAdministrativeTemplates'
                 # AllPolicies applies no ES exclusion to Settings Catalog (Get-IntuneAllPolicies.ps1:83-92)
                 & $use 'SettingsCatalog'
+                & $use 'PropertiesCatalog'
                 & $use 'CompliancePolicies'
                 & $use 'AppProtectionPolicies'
                 & $use 'AppConfigurationPolicies'
@@ -233,6 +238,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'DeviceConfigurations' $searchBucket
                 & $use 'ImportedAdministrativeTemplates' $searchBucket
                 & $use 'SettingsCatalog' ($searchBucket + @{ EntityFilter = $searchSettingsCatalogFilter; ExportCategory = 'Settings Catalog' })
+                & $use 'PropertiesCatalog' $searchBucket
                 & $use 'CompliancePolicies' $searchBucket
                 & $use 'AppProtectionPolicies' $searchBucket
                 & $use 'AppConfigurationPolicies' $searchBucket
@@ -263,6 +269,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'ImportedAdministrativeTemplates' @{ ExportCategory = 'Imported Administrative Templates' }
                 # Compare applies no ES exclusion to Settings Catalog (Compare-IntuneGroupAssignment.ps1:214-252)
                 & $use 'SettingsCatalog' @{ ExportCategory = 'Settings Catalog' }
+                & $use 'PropertiesCatalog' @{ ExportCategory = 'Properties Catalog Policies' }
                 & $use 'CompliancePolicies' @{ ExportCategory = 'Compliance Policies' }
                 & $use 'Applications' @{ BucketKeys = @('RequiredApps', 'AvailableApps', 'UninstallApps'); BucketExportCategories = @{ RequiredApps = 'Required Apps'; AvailableApps = 'Available Apps'; UninstallApps = 'Uninstall Apps' } }
                 & $use 'PlatformScripts'
@@ -286,6 +293,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'DeviceConfigurations'
                 & $use 'ImportedAdministrativeTemplates'
                 & $use 'SettingsCatalog' @{ EntityFilter = $searchSettingsCatalogFilter }
+                & $use 'PropertiesCatalog'
                 & $use 'CompliancePolicies'
                 & $use 'AppProtectionPolicies'
                 & $use 'AppConfigurationPolicies'

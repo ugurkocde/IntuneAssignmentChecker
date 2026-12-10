@@ -38,10 +38,10 @@ function Get-IntuneAllPolicies {
         Write-Host "`n------- $DisplayName -------" -ForegroundColor Cyan
         foreach ($policy in $Policies) {
             $policyName = if (-not [string]::IsNullOrWhiteSpace($policy.displayName)) { $policy.displayName } elseif (-not [string]::IsNullOrWhiteSpace($policy.name)) { $policy.name } else { "Unnamed Profile" }
-            Write-Host "Policy Name: $policyName" -ForegroundColor White
-            Write-Host "Policy ID: $($policy.id)" -ForegroundColor Gray
+            Write-Host "Policy Name: $(ConvertTo-IACConsoleSafeText $policyName)" -ForegroundColor White
+            Write-Host "Policy ID: $(ConvertTo-IACConsoleSafeText $policy.id)" -ForegroundColor Gray
             if ($policy.AssignmentSummary) {
-                Write-Host "Assignments: $($policy.AssignmentSummary)" -ForegroundColor Gray
+                Write-Host "Assignments: $(ConvertTo-IACConsoleSafeText $policy.AssignmentSummary)" -ForegroundColor Gray
             }
             else {
                 Write-Host "No assignments found" -ForegroundColor Yellow
@@ -138,6 +138,7 @@ function Get-IntuneAllPolicies {
     Invoke-PolicyAssignments -Policies $allPolicies.WindowsQualityUpdates -DisplayName "Windows Quality Update Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.WindowsDriverUpdates -DisplayName "Windows Driver Update Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.WindowsQualityUpdatePolicies -DisplayName "Windows Quality Update Policies"
+    Invoke-PolicyAssignments -Policies $allPolicies.PropertiesCatalog -DisplayName "Properties Catalog Policies"
     Invoke-PolicyAssignments -Policies $allPolicies.AntivirusProfiles -DisplayName "Endpoint Security - Antivirus Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.DiskEncryptionProfiles -DisplayName "Endpoint Security - Disk Encryption Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.FirewallProfiles -DisplayName "Endpoint Security - Firewall Profiles"

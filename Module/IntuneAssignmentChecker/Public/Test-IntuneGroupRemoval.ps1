@@ -131,7 +131,8 @@ function Test-IntuneGroupRemoval {
     else {
         $escapedSimGroupName = $simGroupInput -replace "'", "''"
         $simGroupSelect = 'id,displayName,groupTypes,mailEnabled,securityEnabled,mail'
-        $simGroupUri = "$script:GraphEndpoint/beta/groups?`$filter=displayName eq '$escapedSimGroupName'&`$select=$simGroupSelect"
+        $encodedFilter = [uri]::EscapeDataString("displayName eq '$escapedSimGroupName'")
+        $simGroupUri = "$script:GraphEndpoint/beta/groups?`$filter=$encodedFilter&`$select=$simGroupSelect"
         $simGroupResponse = Invoke-IACGraphRequest -Uri $simGroupUri -Method Get
 
         if ($simGroupResponse.value.Count -eq 0) {
@@ -215,7 +216,7 @@ function Test-IntuneGroupRemoval {
             'AppConfigurationPolicies', 'Applications', 'PlatformScripts', 'HealthScripts',
             'ESAntivirus', 'ESDiskEncryption', 'ESFirewall', 'ESEndpointDetection',
             'ESAttackSurface', 'ESAccountProtection', 'DeploymentProfiles', 'ESPProfiles',
-            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies',
+            'WindowsFeatureUpdates', 'WindowsQualityUpdates', 'WindowsDriverUpdates', 'WindowsQualityUpdatePolicies', 'PropertiesCatalog',
             'CloudPCProvisioningPolicies', 'CloudPCUserSettings')) {
         $categoryIndex[$id].BucketOnly = $false
         $categoryIndex[$id]
@@ -415,11 +416,11 @@ function Test-IntuneGroupRemoval {
             foreach ($item in $items) {
                 $itemName = if (-not [string]::IsNullOrWhiteSpace($item.displayName)) { $item.displayName } else { $item.name }
                 if (-not $itemName) { $itemName = "Unnamed" }
-                $itemName = & $truncate $itemName 47
+                $itemName = & $truncate (ConvertTo-IACConsoleSafeText $itemName) 47
                 $itemId = if ($item.id) { $item.id } else { "Unknown" }
-                $itemId = & $truncate $itemId 37
+                $itemId = & $truncate (ConvertTo-IACConsoleSafeText $itemId) 37
                 $reason = if ($item.AssignmentReason) { $item.AssignmentReason } else { "Unknown" }
-                $reason = & $truncate $reason 27
+                $reason = & $truncate (ConvertTo-IACConsoleSafeText $reason) 27
                 Write-Host ("{0,-50} {1,-40} {2,-30}" -f $itemName, $itemId, $reason) -ForegroundColor White
             }
             Write-Host $separator

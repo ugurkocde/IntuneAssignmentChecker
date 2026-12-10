@@ -10,6 +10,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'Get-IntuneCategoryDefinition.ps1')
     . (Join-Path $modulePrivate 'Get-PolicyPlatform.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'ConvertTo-IACCsvSafeValue.ps1')
     . (Join-Path $modulePrivate 'New-IACAssignmentRecord.ps1')
     . (Join-Path $modulePrivate 'ConvertTo-IACAssignmentRecord.ps1')
     . (Join-Path $modulePrivate 'ConvertTo-IACNormalizedAssignment.ps1')
@@ -125,8 +126,8 @@ Describe 'Compare-IntuneGroupAssignment' {
         }
 
         Mock Invoke-IACGraphRequest {
-            if ($Uri -like "*/beta/groups*displayName eq*") {
-                if ($Uri -like "*O''Brien Team*") {
+            if ($Uri -like "*/beta/groups*displayName%20eq*") {
+                if ($Uri -like "*O%27%27Brien%20Team*") {
                     return @{ value = @(@{ id = $script:groupB; displayName = "O'Brien Team" }) }
                 }
                 return @{ value = @() }
@@ -192,7 +193,14 @@ Describe 'Compare-IntuneGroupAssignment' {
         It 'escapes single quotes in group name lookups' {
             Compare-IntuneGroupAssignment -CompareGroupNames "O'Brien Team, $($script:groupA)" -ExportToCSV -ExportPath $script:csvPath
 
-            Should -Invoke Invoke-IACGraphRequest -ParameterFilter { $Uri -like "*displayName eq 'O''Brien Team'*" }
+            Should -Invoke Invoke-IACGraphRequest -ParameterFilter { $Uri -like "*displayName%20eq%20%27O%27%27Brien%20Team%27*" }
+        }
+
+        It 'URL-encodes the group name OData filter' {
+            Compare-IntuneGroupAssignment -CompareGroupNames "A&B#C+D'E, $($script:groupA)" -ExportToCSV -ExportPath $script:csvPath
+
+            $expected = [uri]::EscapeDataString("displayName eq 'A&B#C+D''E'")
+            Should -Invoke Invoke-IACGraphRequest -ParameterFilter { $Uri -like "*/beta/groups?`$filter=$expected&*" }
         }
 
         It 'skips a GUID lookup response that omits the group Object ID' {
@@ -333,6 +341,28 @@ Describe 'Compare-IntuneGroupAssignment' {
             Should -Invoke Get-IntuneAssignments -ParameterFilter {
                 $EntityId -eq 'dc-1' -and $GroupIds.Count -eq 2 -and $GroupIds -contains $script:groupA -and $GroupIds -contains 'parent-a'
             }
+        }
+    }
+
+    Context 'CSV formula neutralization' {
+        It 'neutralizes policy names and group-name column headers in the exported CSV' {
+            Mock Get-IntuneEntities {
+                if ($EntityType -eq 'deviceConfigurations') { return @([PSCustomObject]@{ id = 'dc-1'; displayName = '=cmd|calc' }) }
+                @()
+            }
+            Mock Invoke-IACGraphRequest {
+                if ($Uri -like "*/beta/groups/$($script:groupA)*") { return @{ id = $script:groupA; displayName = '=Group A'; groupTypes = @() } }
+                if ($Uri -like "*/beta/groups/$($script:groupB)*") { return @{ id = $script:groupB; displayName = '@Group B'; groupTypes = @() } }
+                @{ value = @() }
+            }
+
+            Compare-IntuneGroupAssignment -CompareGroupNames "$($script:groupA), $($script:groupB)" -ExportToCSV -ExportPath $script:csvPath
+
+            $row = @(Import-Csv $script:csvPath)[0]
+            $row.PolicyName | Should -BeExactly "'=cmd|calc"
+            @($row.PSObject.Properties.Name) | Should -Contain "'=Group A"
+            @($row.PSObject.Properties.Name) | Should -Contain "'@Group B"
+            $row."'=Group A" | Should -BeExactly 'Included'
         }
     }
 }
