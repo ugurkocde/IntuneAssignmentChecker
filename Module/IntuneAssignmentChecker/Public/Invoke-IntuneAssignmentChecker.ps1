@@ -64,6 +64,9 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Generate only the HTML report without its CSV companion")]
         [switch]$NoCSVReport,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Append the current date (_yyyyMMdd) to the HTML report file name and its CSV companion")]
+        [switch]$AppendDateToFileName,
+
         [Parameter(Mandatory = $false, HelpMessage = "Show policies and apps without assignments")]
         [switch]$ShowPoliciesWithoutAssignments,
 
@@ -148,7 +151,7 @@ function Invoke-IntuneAssignmentChecker {
     elseif ($CheckUserAndDevice)       { $parameterMode = $true; $selectedOption = '16' }
 
     # Any report output option implies GenerateHTMLReport.
-    if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport)) {
+    if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport -or $AppendDateToFileName)) {
         $parameterMode  = $true
         $selectedOption = '7'
     }
@@ -227,6 +230,7 @@ function Invoke-IntuneAssignmentChecker {
                 if ($HTMLReportPath) { $reportParams['HTMLReportPath'] = $HTMLReportPath }
                 if ($CSVReportPath)  { $reportParams['CSVReportPath'] = $CSVReportPath }
                 if ($NoCSVReport)    { $reportParams['NoCSVReport'] = $true }
+                if ($AppendDateToFileName) { $reportParams['AppendDateToFileName'] = $true }
                 New-IntuneHTMLReport @reportParams
             }
             '8' {
