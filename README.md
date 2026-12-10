@@ -667,7 +667,7 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
     - Shows which policies configure a given setting and the configured value
     - Supports abbreviation expansion and fuzzy matching
 
-- **[17] Deep Search Configured Intune Settings (Read Only)**
+- **[18] Deep Search Configured Intune Settings (Read Only)**
   - Searches what is configured in Settings Catalog, device configuration, custom OMA-URI, Administrative Template, and device compliance policies. Endpoint Security coverage is limited to Settings Catalog-based policies and excludes legacy intents (`deviceManagement/intents`)
   - Decodes macOS/iOS XML and plist payloads with DTD processing and external entity resolution disabled
   - Resolves Settings Catalog choice IDs to their Microsoft Graph labels, so you can search by a label such as "Success", and keeps the raw ID in `RawValue`

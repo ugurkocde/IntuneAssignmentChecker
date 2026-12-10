@@ -50,7 +50,7 @@
             IconUri      = ''
             ReleaseNotes = @'
 Unreleased:
-- Add Search-IntuneSettingDeep (menu option 17 and -SearchSettingDeep) to search configured setting names and values across policy families (PR #149 by @omniwolf).
+- Add Search-IntuneSettingDeep (menu option 18 and -SearchSettingDeep) to search configured setting names and values across policy families (PR #149 by @omniwolf).
 
 Version 4.4.0:
 - Centralize every Microsoft Graph call behind a beta-only transport with automatic paging, bounded retry/backoff, nextLink validation, and structured error metadata (issue #136).

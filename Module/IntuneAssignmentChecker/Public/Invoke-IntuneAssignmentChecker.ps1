@@ -152,7 +152,7 @@ function Invoke-IntuneAssignmentChecker {
     elseif ($SearchPolicy)             { $parameterMode = $true; $selectedOption = '14' }
     elseif ($SearchSetting)            { $parameterMode = $true; $selectedOption = '15' }
     elseif ($CheckUserAndDevice)       { $parameterMode = $true; $selectedOption = '16' }
-    elseif ($SearchSettingDeep)        { $parameterMode = $true; $selectedOption = '17' }
+    elseif ($SearchSettingDeep)        { $parameterMode = $true; $selectedOption = '18' }
 
     # Any report output option implies GenerateHTMLReport.
     if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport)) {
@@ -299,7 +299,7 @@ function Invoke-IntuneAssignmentChecker {
                     -ExportPath $ExportPath `
                     -ScopeTagFilter $ScopeTagFilter
             }
-            '17' {
+            '18' {
                 $deepKeyword = $SettingKeyword
                 if ([string]::IsNullOrWhiteSpace($deepKeyword)) {
                     $deepKeyword = Read-Host 'Search configured settings for keyword (blank to cancel)'
@@ -343,7 +343,7 @@ function Invoke-IntuneAssignmentChecker {
                 Start-Process "https://github.com/ugurkocde/IntuneAssignmentChecker"
             }
             default {
-                Write-Host "Invalid choice, please select 1-17, T, 98, 99, or 0." -ForegroundColor Red
+                Write-Host "Invalid choice, please select 1-18, T, 98, 99, or 0." -ForegroundColor Red
             }
         }
 
