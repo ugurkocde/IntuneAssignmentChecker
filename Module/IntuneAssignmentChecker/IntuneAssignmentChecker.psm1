@@ -11,6 +11,7 @@ if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
 }
 
 # Module-scoped variables (set by Connect-IntuneAssignmentChecker)
+$script:ConnectionSetupIncomplete = $false
 $script:GraphEndpoint = $null
 $script:GraphEnvironment = $null
 $script:CurrentTenantId = $null
