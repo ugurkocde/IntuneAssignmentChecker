@@ -63,7 +63,7 @@ Describe 'Export-IntuneAssignmentSnapshot' {
         $loaded.SchemaVersion | Should -Be 1
         $loaded.CapturedAtUtc.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ') |
             Should -BeExactly '2026-08-01T10:00:00.0000000Z'
-        $loaded.ModuleVersion | Should -BeExactly '4.4.0'
+        $loaded.ModuleVersion | Should -BeExactly '4.5.0'
         $loaded.Tenant.Id | Should -BeExactly tenant-1
         $loaded.Coverage.Complete | Should -BeTrue
         $loaded.Coverage.RecordCount | Should -Be 1
