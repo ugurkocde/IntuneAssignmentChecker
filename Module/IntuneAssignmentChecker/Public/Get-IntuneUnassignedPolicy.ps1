@@ -38,6 +38,7 @@ function Get-IntuneUnassignedPolicy {
         WindowsQualityUpdates     = @()
         WindowsDriverUpdates      = @()
         WindowsQualityUpdatePolicies = @()
+        PropertiesCatalog        = @()
         Apps                     = @()
     }
 
@@ -259,6 +260,7 @@ function Get-IntuneUnassignedPolicy {
             @{ EntityType = 'windowsQualityUpdateProfiles'; Bucket = 'WindowsQualityUpdates'; Name = 'Windows Quality Update Profiles' }
             @{ EntityType = 'windowsDriverUpdateProfiles'; Bucket = 'WindowsDriverUpdates'; Name = 'Windows Driver Update Profiles' }
             @{ EntityType = 'windowsQualityUpdatePolicies'; Bucket = 'WindowsQualityUpdatePolicies'; Name = 'Windows Quality Update Policies' }
+            @{ EntityType = 'inventoryPolicies'; Bucket = 'PropertiesCatalog'; Name = 'Properties Catalog Policies' }
         )) {
         Write-Host "Fetching $($updateSpec.Name)..." -ForegroundColor Yellow
         foreach ($policy in @(Get-IntuneEntities -EntityType $updateSpec.EntityType -Quiet)) {
@@ -408,6 +410,7 @@ function Get-IntuneUnassignedPolicy {
             @{ Bucket = 'WindowsQualityUpdates'; Header = 'Windows Quality Update Profiles'; Category = 'Windows Quality Update Profile' }
             @{ Bucket = 'WindowsDriverUpdates'; Header = 'Windows Driver Update Profiles'; Category = 'Windows Driver Update Profile' }
             @{ Bucket = 'WindowsQualityUpdatePolicies'; Header = 'Windows Quality Update Policies'; Category = 'Windows Quality Update Policy' }
+            @{ Bucket = 'PropertiesCatalog'; Header = 'Properties Catalog Policies'; Category = 'Properties Catalog Policy' }
         )) {
         Write-Host "`n------- $($updateSpec.Header) -------" -ForegroundColor Cyan
         $items = @($unassignedPolicies[$updateSpec.Bucket])
@@ -530,6 +533,7 @@ function Get-IntuneUnassignedPolicy {
             WindowsQualityUpdates = @('WindowsQualityUpdates', 'Windows Quality Update Profile', 'Windows')
             WindowsDriverUpdates = @('WindowsDriverUpdates', 'Windows Driver Update Profile', 'Windows')
             WindowsQualityUpdatePolicies = @('WindowsQualityUpdatePolicies', 'Windows Quality Update Policy', 'Windows')
+            PropertiesCatalog = @('PropertiesCatalog', 'Properties Catalog Policy')
             Apps = @('Applications', 'Application')
         }
         foreach ($bucketName in $categoryMap.Keys) {

@@ -296,19 +296,20 @@ Describe 'Test-IntuneGroupMembership' {
         Should -Invoke Invoke-IACGraphRequest -Times 1 -Exactly -ParameterFilter { $Uri -like '*mobileApps?*isAssigned*' }
     }
 
-    It 'emits the 23-step progress lines including Windows Update workloads' {
+    It 'emits the 24-step progress lines including Windows Update workloads' {
         Test-IntuneGroupMembership -UserPrincipalNames 'user1@contoso.com' -SimulateTargetGroup 'Target Group'
 
-        $script:hostLines | Should -Contain '[1/23] Fetching Device Configurations...'
-        $script:hostLines | Should -Contain '[2/23] Fetching Imported Administrative Templates...'
-        $script:hostLines | Should -Contain '[7/23] Fetching Applications...'
-        $script:hostLines | Should -Contain '[10/23] Fetching Antivirus Policies...'
-        $script:hostLines | Should -Contain '[13/23] Fetching Endpoint Detection and Response Policies...'
-        $script:hostLines | Should -Contain '[16/23] Fetching Autopilot Deployment Profiles...'
-        $script:hostLines | Should -Contain '[17/23] Fetching Enrollment Status Page Profiles...'
-        $script:hostLines | Should -Contain '[18/23] Fetching Windows Feature Update Profiles...'
-        $script:hostLines | Should -Contain '[21/23] Fetching Windows Quality Update Policies...'
-        $script:hostLines | Should -Contain '[23/23] Fetching Windows 365 Cloud PC User Settings...'
+        $script:hostLines | Should -Contain '[1/24] Fetching Device Configurations...'
+        $script:hostLines | Should -Contain '[2/24] Fetching Imported Administrative Templates...'
+        $script:hostLines | Should -Contain '[7/24] Fetching Applications...'
+        $script:hostLines | Should -Contain '[10/24] Fetching Antivirus Policies...'
+        $script:hostLines | Should -Contain '[13/24] Fetching Endpoint Detection and Response Policies...'
+        $script:hostLines | Should -Contain '[16/24] Fetching Autopilot Deployment Profiles...'
+        $script:hostLines | Should -Contain '[17/24] Fetching Enrollment Status Page Profiles...'
+        $script:hostLines | Should -Contain '[18/24] Fetching Windows Feature Update Profiles...'
+        $script:hostLines | Should -Contain '[21/24] Fetching Windows Quality Update Policies...'
+        $script:hostLines | Should -Contain '[22/24] Fetching Properties Catalog Policies...'
+        $script:hostLines | Should -Contain '[24/24] Fetching Windows 365 Cloud PC User Settings...'
     }
 
     It 'escapes single quotes in the group name OData filter (F9)' {

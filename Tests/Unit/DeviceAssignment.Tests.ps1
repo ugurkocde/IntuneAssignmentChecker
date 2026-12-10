@@ -107,7 +107,7 @@ Describe 'Get-IntuneDeviceAssignment' {
             'Endpoint Security - Firewall Profiles', 'Endpoint Security - EDR Profiles',
             'Endpoint Security - ASR Profiles', 'Endpoint Security - Account Protection Profiles',
             'Windows Feature Update Profiles', 'Windows Quality Update Profiles',
-            'Windows Driver Update Profiles', 'Windows Quality Update Policies')
+            'Windows Driver Update Profiles', 'Windows Quality Update Policies', 'Properties Catalog Policies')
         $script:consoleLines | Should -Contain 'No Device Configurations found for this device.'
     }
 
