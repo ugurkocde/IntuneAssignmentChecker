@@ -1,12 +1,14 @@
 function Export-ResultsIfRequested {
     [CmdletBinding()]
+    [OutputType([string])]
     param (
         [System.Collections.ArrayList]$ExportData,
         [string]$DefaultFileName,
         [switch]$ForceExport,
         [string]$CustomExportPath,
         [switch]$ExportToCSV,
-        [switch]$ParameterMode
+        [switch]$ParameterMode,
+        [switch]$PassThruCsvPath
     )
 
     if ($ForceExport -or $ExportToCSV) {
@@ -18,7 +20,7 @@ function Export-ResultsIfRequested {
         }
 
         if ($exportPath) {
-            Export-PolicyData -ExportData $ExportData -FilePath $exportPath
+            Export-PolicyData -ExportData $ExportData -FilePath $exportPath -PassThruCsvPath:$PassThruCsvPath
         }
     }
     elseif (-not $ParameterMode) {
@@ -26,7 +28,7 @@ function Export-ResultsIfRequested {
         if ($export -match '^[Yy]') {
             $exportPath = Show-SaveFileDialog -DefaultFileName $DefaultFileName
             if ($exportPath) {
-                Export-PolicyData -ExportData $ExportData -FilePath $exportPath
+                Export-PolicyData -ExportData $ExportData -FilePath $exportPath -PassThruCsvPath:$PassThruCsvPath
             }
         }
     }

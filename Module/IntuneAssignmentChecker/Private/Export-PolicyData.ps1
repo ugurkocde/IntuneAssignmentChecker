@@ -1,11 +1,15 @@
 function Export-PolicyData {
     [CmdletBinding()]
+    [OutputType([string])]
     param (
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
         [System.Collections.ArrayList]$ExportData,
         [Parameter(Mandatory = $true)]
-        [string]$FilePath
+        [string]$FilePath,
+
+        [Parameter()]
+        [switch]$PassThruCsvPath
     )
 
     # Neutralize spreadsheet formula prefixes in copies; the caller's objects are left untouched
@@ -23,6 +27,9 @@ function Export-PolicyData {
     }
 
     $extension = [System.IO.Path]::GetExtension($FilePath).ToLower()
+    # A caller using the returned path needs the export to use that exact filename.
+    $csvPathParameter = if ($PassThruCsvPath) { 'LiteralPath' } else { 'Path' }
+    $csvParameters = @{ $csvPathParameter = $FilePath }
 
     if ($extension -eq '.xlsx') {
         # Check if ImportExcel module is installed
@@ -37,16 +44,20 @@ function Export-PolicyData {
                 catch {
                     Write-Host "Failed to install ImportExcel module. Falling back to CSV export." -ForegroundColor Red
                     $FilePath = [System.IO.Path]::ChangeExtension($FilePath, '.csv')
-                    $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
+                    $csvParameters[$csvPathParameter] = $FilePath
+                    $safeRows | Export-Csv @csvParameters -NoTypeInformation
                     Write-Host "Results exported to $FilePath" -ForegroundColor Green
+                    if ($PassThruCsvPath) { return $FilePath }
                     return
                 }
             }
             else {
                 Write-Host "Falling back to CSV export." -ForegroundColor Yellow
                 $FilePath = [System.IO.Path]::ChangeExtension($FilePath, '.csv')
-                $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
+                $csvParameters[$csvPathParameter] = $FilePath
+                $safeRows | Export-Csv @csvParameters -NoTypeInformation
                 Write-Host "Results exported to $FilePath" -ForegroundColor Green
+                if ($PassThruCsvPath) { return $FilePath }
                 return
             }
         }
@@ -58,12 +69,15 @@ function Export-PolicyData {
         catch {
             Write-Host "Failed to export to Excel. Falling back to CSV export." -ForegroundColor Red
             $FilePath = [System.IO.Path]::ChangeExtension($FilePath, '.csv')
-            $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
+            $csvParameters[$csvPathParameter] = $FilePath
+            $safeRows | Export-Csv @csvParameters -NoTypeInformation
             Write-Host "Results exported to $FilePath" -ForegroundColor Green
+            if ($PassThruCsvPath) { return $FilePath }
         }
     }
     else {
-        $safeRows | Export-Csv -Path $FilePath -NoTypeInformation
+        $safeRows | Export-Csv @csvParameters -NoTypeInformation
         Write-Host "Results exported to $FilePath" -ForegroundColor Green
+        if ($PassThruCsvPath) { return $FilePath }
     }
 }
