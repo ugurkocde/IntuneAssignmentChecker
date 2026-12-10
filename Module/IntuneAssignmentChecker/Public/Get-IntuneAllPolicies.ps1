@@ -138,6 +138,7 @@ function Get-IntuneAllPolicies {
     Invoke-PolicyAssignments -Policies $allPolicies.WindowsQualityUpdates -DisplayName "Windows Quality Update Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.WindowsDriverUpdates -DisplayName "Windows Driver Update Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.WindowsQualityUpdatePolicies -DisplayName "Windows Quality Update Policies"
+    Invoke-PolicyAssignments -Policies $allPolicies.PropertiesCatalog -DisplayName "Properties Catalog Policies"
     Invoke-PolicyAssignments -Policies $allPolicies.AntivirusProfiles -DisplayName "Endpoint Security - Antivirus Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.DiskEncryptionProfiles -DisplayName "Endpoint Security - Disk Encryption Profiles"
     Invoke-PolicyAssignments -Policies $allPolicies.FirewallProfiles -DisplayName "Endpoint Security - Firewall Profiles"

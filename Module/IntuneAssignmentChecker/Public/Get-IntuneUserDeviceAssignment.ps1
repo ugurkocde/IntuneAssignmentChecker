@@ -170,6 +170,7 @@ function Get-IntuneUserDeviceAssignment {
         WindowsQualityUpdates       = [System.Collections.ArrayList]::new()
         WindowsDriverUpdates        = [System.Collections.ArrayList]::new()
         WindowsQualityUpdatePolicies = [System.Collections.ArrayList]::new()
+        PropertiesCatalog           = [System.Collections.ArrayList]::new()
     }
 
     # Helper: standard fetch -> resolve -> classify pattern for generic categories
@@ -323,6 +324,7 @@ function Get-IntuneUserDeviceAssignment {
             & $processGeneric "windowsQualityUpdateProfiles" "WindowsQualityUpdates" -SkipPlatformCheck -Quiet
             & $processGeneric "windowsDriverUpdateProfiles" "WindowsDriverUpdates" -SkipPlatformCheck -Quiet
             & $processGeneric "windowsQualityUpdatePolicies" "WindowsQualityUpdatePolicies" -SkipPlatformCheck -Quiet
+            & $processGeneric "inventoryPolicies" "PropertiesCatalog" -SkipPlatformCheck -Quiet
         }
         catch { Write-Verbose "Skipping an optional Cloud PC or Windows Update workload: $($_.Exception.Message)" }
     }
@@ -525,6 +527,7 @@ function Get-IntuneUserDeviceAssignment {
         WindowsQualityUpdates       = "Windows Quality Update Profiles"
         WindowsDriverUpdates        = "Windows Driver Update Profiles"
         WindowsQualityUpdatePolicies = "Windows Quality Update Policies"
+        PropertiesCatalog           = "Properties Catalog Policies"
     }
 
     $totalEffective = 0
@@ -602,6 +605,7 @@ function Get-IntuneUserDeviceAssignment {
     Add-ExportData -ExportData $exportData -Category "Windows Quality Update Profile"        -Items $relevantPolicies.WindowsQualityUpdates       -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
     Add-ExportData -ExportData $exportData -Category "Windows Driver Update Profile"         -Items $relevantPolicies.WindowsDriverUpdates        -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
     Add-ExportData -ExportData $exportData -Category "Windows Quality Update Policy"         -Items $relevantPolicies.WindowsQualityUpdatePolicies -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
+    Add-ExportData -ExportData $exportData -Category "Properties Catalog Policy"             -Items $relevantPolicies.PropertiesCatalog           -AssignmentReason { param($i) "$($i.Source) | $($i.AssignmentReason)" }
 
     Export-ResultsIfRequested -ExportData $exportData -DefaultFileName "IntuneUserDeviceAssignments.csv" -ForceExport:$ExportToCSV -CustomExportPath $ExportPath -ExportToCSV:$ExportToCSV -ParameterMode:$parameterMode
 }
