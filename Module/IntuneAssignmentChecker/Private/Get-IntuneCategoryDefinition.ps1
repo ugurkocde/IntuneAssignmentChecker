@@ -68,6 +68,9 @@ function Get-IntuneCategoryDefinition {
         AppConfigurationPolicies    = @{ Id = 'AppConfigurationPolicies'; EntityType = 'deviceAppManagement/mobileAppConfigurations'; AssignmentEntityType = 'mobileAppConfigurations'; BucketKeys = @('AppConfigurationPolicies'); DisplayName = 'App Configuration Policies'; ExportCategory = 'App Configuration Policy' }
         Applications                = @{ Id = 'Applications'; Kind = 'MobileApps'; EntityType = 'deviceAppManagement/mobileApps'; BucketKeys = @('AppsRequired', 'AppsAvailable', 'AppsUninstall'); BucketExportCategories = @{ AppsRequired = 'Required Apps'; AppsAvailable = 'Available Apps'; AppsUninstall = 'Uninstall Apps' }; DisplayName = 'Applications' }
         PlatformScripts             = @{ Id = 'PlatformScripts'; EntityType = 'deviceManagementScripts'; BucketKeys = @('PlatformScripts'); DisplayName = 'Platform Scripts'; ExportCategory = 'Platform Scripts' }
+        # macOS shell scripts share the PlatformScripts bucket, so they appear in the existing
+        # Platform Scripts section and CSV category next to the Windows PowerShell scripts.
+        ShellScripts                = @{ Id = 'ShellScripts'; EntityType = 'deviceShellScripts'; BucketKeys = @('PlatformScripts'); DisplayName = 'macOS Shell Scripts'; ExportCategory = 'Platform Scripts'; Platform = 'macOS' }
         HealthScripts               = @{ Id = 'HealthScripts'; EntityType = 'deviceHealthScripts'; BucketKeys = @('HealthScripts'); DisplayName = 'Proactive Remediation Scripts'; ExportCategory = 'Proactive Remediation Scripts' }
         DeploymentProfiles          = @{ Id = 'DeploymentProfiles'; EntityType = 'windowsAutopilotDeploymentProfiles'; BucketKeys = @('DeploymentProfiles'); DisplayName = 'Autopilot Deployment Profiles'; ExportCategory = 'Autopilot Deployment Profile' }
         ESPProfiles                 = @{ Id = 'ESPProfiles'; EntityType = 'deviceEnrollmentConfigurations'; EntityFilter = $espEntityFilter; BucketKeys = @('ESPProfiles'); DisplayName = 'Enrollment Status Page Profiles'; ExportCategory = 'Enrollment Status Page' }
@@ -188,6 +191,7 @@ function Get-IntuneCategoryDefinition {
             $categories += @(
                 & $use 'Applications'
                 & $use 'PlatformScripts'
+                & $use 'ShellScripts'
                 & $use 'HealthScripts'
                 & $use 'DeploymentProfiles'
                 & $use 'ESPProfiles'
@@ -212,6 +216,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'AppProtectionPolicies'
                 & $use 'AppConfigurationPolicies'
                 & $use 'PlatformScripts'
+                & $use 'ShellScripts'
                 & $use 'HealthScripts'
                 & $use 'DeploymentProfiles'
                 & $use 'ESPProfiles'
@@ -239,6 +244,7 @@ function Get-IntuneCategoryDefinition {
                 & $use 'AppConfigurationPolicies' $searchBucket
                 & $use 'Applications' ($searchBucket + @{ ExportCategory = 'Application' })
                 & $use 'PlatformScripts' ($searchBucket + @{ ExportCategory = 'Platform Script' })
+                & $use 'ShellScripts' ($searchBucket + @{ ExportCategory = 'Platform Script' })
                 & $use 'HealthScripts' ($searchBucket + @{ ExportCategory = 'Proactive Remediation Script' })
             )
             $categories += @(& $newEsCategories { param($family) $family.Export } $searchBucket)
@@ -267,9 +273,9 @@ function Get-IntuneCategoryDefinition {
                 & $use 'CompliancePolicies' @{ ExportCategory = 'Compliance Policies' }
                 & $use 'Applications' @{ BucketKeys = @('RequiredApps', 'AvailableApps', 'UninstallApps'); BucketExportCategories = @{ RequiredApps = 'Required Apps'; AvailableApps = 'Available Apps'; UninstallApps = 'Uninstall Apps' } }
                 & $use 'PlatformScripts'
-                # deviceShellScripts assignments live under /groupAssignments in the current Compare code
-                # (Compare-IntuneGroupAssignment.ps1:348-363); the migration must account for that shape.
-                & $newCategory @{ Id = 'ShellScripts'; EntityType = 'deviceShellScripts'; BucketKeys = @('PlatformScripts'); DisplayName = 'Shell Scripts'; ExportCategory = 'Platform Scripts' }
+                # Compare still reads deviceShellScripts through its own /groupAssignments loop
+                # (Compare-IntuneGroupAssignment.ps1) and removes this entry before the engine scan.
+                & $use 'ShellScripts'
                 & $use 'HealthScripts'
                 & $use 'WindowsFeatureUpdates' @{ ExportCategory = 'Windows Feature Update Profiles' }
                 & $use 'WindowsQualityUpdates' @{ ExportCategory = 'Windows Quality Update Profiles' }

@@ -461,4 +461,90 @@ Describe 'Get-IntuneGroupAssignment' {
             $EntityId -eq 'dc-1' -and $GroupIds.Count -eq 2 -and $GroupIds -contains $script:groupGuid -and $GroupIds -contains 'parent-1'
         }
     }
+
+    It 'reports macOS shell scripts assigned to or excluded from the group, directly or through a parent group' {
+        Mock Get-TransitiveGroupMembership { @([PSCustomObject]@{ id = 'parent-1'; displayName = 'All Staff' }) }
+        Mock Get-IntuneEntities {
+            if ($EntityType -eq 'deviceManagementScripts') {
+                return @([PSCustomObject]@{ id = 'ps-1'; displayName = 'Windows Script' })
+            }
+            if ($EntityType -eq 'deviceShellScripts') {
+                return @(
+                    [PSCustomObject]@{ id = 'sh-direct'; displayName = 'Mac Direct Script' }
+                    [PSCustomObject]@{ id = 'sh-excluded'; displayName = 'Mac Excluded Script' }
+                    [PSCustomObject]@{ id = 'sh-inherited'; displayName = 'Mac Inherited Script' }
+                    [PSCustomObject]@{ id = 'sh-parent-excluded'; displayName = 'Mac Parent Excluded Script' }
+                    [PSCustomObject]@{ id = 'sh-other-group'; displayName = 'Mac Other Group Script' }
+                )
+            }
+            @()
+        }
+        # Raw Graph targets per script, normalized exactly as Get-IntuneAssignments does.
+        $script:scriptTargets = @{
+            'ps-1'               = @{ '@odata.type' = '#microsoft.graph.groupAssignmentTarget'; groupId = $script:groupGuid }
+            'sh-direct'          = @{ '@odata.type' = '#microsoft.graph.groupAssignmentTarget'; groupId = $script:groupGuid }
+            'sh-excluded'        = @{ '@odata.type' = '#microsoft.graph.exclusionGroupAssignmentTarget'; groupId = $script:groupGuid }
+            'sh-inherited'       = @{ '@odata.type' = '#microsoft.graph.groupAssignmentTarget'; groupId = 'parent-1' }
+            'sh-parent-excluded' = @{ '@odata.type' = '#microsoft.graph.exclusionGroupAssignmentTarget'; groupId = 'parent-1' }
+            'sh-other-group'     = @{ '@odata.type' = '#microsoft.graph.groupAssignmentTarget'; groupId = 'other-group' }
+        }
+        Mock Get-IntuneAssignments {
+            if (-not $script:scriptTargets.ContainsKey($EntityId)) { return @() }
+            $rawAssignment = [PSCustomObject]@{ id = "$EntityId-assignment"; target = [PSCustomObject]$script:scriptTargets[$EntityId] }
+            @(ConvertTo-IACNormalizedAssignment -Assignment $rawAssignment -GroupIds $GroupIds)
+        }
+
+        $records = @(Get-IntuneGroupAssignment -GroupNames $script:groupGuid -IncludeNestedGroups -PassThru)
+
+        # macOS scripts join the existing Platform Scripts CSV category after the Windows scripts.
+        $scriptRows = @($script:capturedExport | Where-Object { $_.Category -eq 'Platform Scripts' })
+        @($scriptRows | ForEach-Object { "$($_.Item) | $($_.AssignmentReason)" }) | Should -Be @(
+            'Windows Script (ID: ps-1) | Direct Assignment'
+            'Mac Direct Script (ID: sh-direct) | Direct Assignment'
+            'Mac Excluded Script (ID: sh-excluded) | Direct Exclusion'
+            'Mac Inherited Script (ID: sh-inherited) | Inherited (via All Staff)'
+            'Mac Parent Excluded Script (ID: sh-parent-excluded) | Inherited Exclusion (via All Staff)'
+        )
+
+        # One console section lists both script types.
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -eq '------- Platform Scripts -------' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -match '^Mac Direct Script\s' }
+
+        $shellRecords = @($records | Where-Object { $_.CategoryId -eq 'ShellScripts' })
+        $shellRecords.PolicyId | Should -Be @('sh-direct', 'sh-excluded', 'sh-inherited', 'sh-parent-excluded')
+        $shellRecords.AssignmentMode | Should -Be @('Include', 'Exclude', 'Include', 'Exclude')
+        $shellRecords.TargetId | Should -Be @($script:groupGuid, $script:groupGuid, 'parent-1', 'parent-1')
+        @($shellRecords.Category | Select-Object -Unique) | Should -Be @('Platform Scripts')
+        @($shellRecords.Platform | Select-Object -Unique) | Should -Be @('macOS')
+
+        Should -Invoke Get-IntuneEntities -Exactly 1 -ParameterFilter { $EntityType -eq 'deviceShellScripts' }
+        Should -Invoke Get-IntuneAssignments -Exactly 5 -ParameterFilter {
+            $EntityType -eq 'deviceShellScripts' -and $GroupIds.Count -eq 2 -and $GroupIds -contains $script:groupGuid -and $GroupIds -contains 'parent-1'
+        }
+    }
+
+    It 'shows macOS and the existing Windows platform value in the same Platform Scripts section' {
+        $script:consoleLines = [System.Collections.Generic.List[string]]::new()
+        Mock Write-Host { $script:consoleLines.Add([string]$Object) }
+        Mock Read-Host { 'n' }
+        Mock Get-IntuneEntities {
+            if ($EntityType -eq 'deviceManagementScripts') {
+                [PSCustomObject]@{ id = 'ps-1'; displayName = 'Windows Script' }
+            }
+            elseif ($EntityType -eq 'deviceShellScripts') {
+                [PSCustomObject]@{ id = 'sh-1'; displayName = 'Mac Script' }
+            }
+        }
+        Mock Get-IntuneAssignments {
+            [PSCustomObject]@{ GroupId = $script:groupGuid; Reason = 'Direct Assignment' }
+        } -ParameterFilter { $EntityId -in 'ps-1', 'sh-1' }
+
+        Get-IntuneGroupAssignment -GroupNames $script:groupGuid
+
+        $sectionHeader = $script:consoleLines.IndexOf('------- Platform Scripts -------')
+        $sectionHeader | Should -BeGreaterOrEqual 0
+        $script:consoleLines[$sectionHeader + 4] | Should -Match '^Windows Script\s+Unknown\s'
+        $script:consoleLines[$sectionHeader + 5] | Should -Match '^Mac Script\s+macOS\s'
+        Should -Invoke Read-Host -Exactly 1 -ParameterFilter { $Prompt -eq 'Include assignments inherited from parent groups? (y/n)' }
+    }
 }
