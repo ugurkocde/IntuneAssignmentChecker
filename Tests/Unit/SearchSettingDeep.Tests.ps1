@@ -991,10 +991,10 @@ Describe 'Deep search menu integration' {
         Mock Read-Host { '' }
     }
 
-    It 'adds option 17 and keeps option 15' {
+    It 'prints deep search as option 18 and keeps option 15' {
         Show-Menu
 
-        Should -Invoke Write-Host -ParameterFilter { $Object -like '*`[17`] Deep Search*' } -Times 1 -Exactly
+        Should -Invoke Write-Host -ParameterFilter { $Object -ceq '  [18] Deep Search Configured Intune Settings (Read Only)' } -Times 1 -Exactly
         Should -Invoke Write-Host -ParameterFilter { $Object -like '*`[15`] Search for Specific Settings*' } -Times 1 -Exactly
     }
 
