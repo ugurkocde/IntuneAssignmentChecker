@@ -64,6 +64,9 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Generate only the HTML report without its CSV companion")]
         [switch]$NoCSVReport,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Append the current date (_yyyyMMdd) to the HTML report file name and its CSV companion")]
+        [switch]$AppendDateToFileName,
+
         [Parameter(Mandatory = $false, HelpMessage = "Show policies and apps without assignments")]
         [switch]$ShowPoliciesWithoutAssignments,
 
@@ -100,11 +103,24 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Search for a setting keyword across all Settings Catalog policies")]
         [switch]$SearchSetting,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Deep search configured setting names and values across policy families")]
+        [switch]$SearchSettingDeep,
+
+        [Parameter(Mandatory = $false, HelpMessage = "Exclude device compliance policies from deep search")]
+        [switch]$ExcludeComplianceFromDeepSearch,
+
         [Parameter(Mandatory = $false, HelpMessage = "Setting keyword to search for")]
         [string]$SettingKeyword,
 
         [Parameter(Mandatory = $false, HelpMessage = "Show all policies that would apply to a User on a specific Device")]
         [switch]$CheckUserAndDevice,
+
+        [Parameter(Mandatory = $false, HelpMessage = "Report items by scope tag, including deleted and missing scope tags")]
+        [switch]$ShowScopeTagReport,
+
+        [Parameter(Mandatory = $false, HelpMessage = "Scope tag report: which items to list (All, Issues, Deleted, Missing)")]
+        [ValidateSet("All", "Issues", "Deleted", "Missing")]
+        [string]$ScopeTagStatus,
 
         # ── Common output options ─────────────────────────────────────────
         [Parameter(Mandatory = $false, HelpMessage = "Export results to CSV")]
@@ -146,9 +162,11 @@ function Invoke-IntuneAssignmentChecker {
     elseif ($SearchPolicy)             { $parameterMode = $true; $selectedOption = '14' }
     elseif ($SearchSetting)            { $parameterMode = $true; $selectedOption = '15' }
     elseif ($CheckUserAndDevice)       { $parameterMode = $true; $selectedOption = '16' }
+    elseif ($ShowScopeTagReport)       { $parameterMode = $true; $selectedOption = '17' }
+    elseif ($SearchSettingDeep)        { $parameterMode = $true; $selectedOption = '18' }
 
     # Any report output option implies GenerateHTMLReport.
-    if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport)) {
+    if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport -or $AppendDateToFileName)) {
         $parameterMode  = $true
         $selectedOption = '7'
     }
@@ -227,6 +245,7 @@ function Invoke-IntuneAssignmentChecker {
                 if ($HTMLReportPath) { $reportParams['HTMLReportPath'] = $HTMLReportPath }
                 if ($CSVReportPath)  { $reportParams['CSVReportPath'] = $CSVReportPath }
                 if ($NoCSVReport)    { $reportParams['NoCSVReport'] = $true }
+                if ($AppendDateToFileName) { $reportParams['AppendDateToFileName'] = $true }
                 New-IntuneHTMLReport @reportParams
             }
             '8' {
@@ -292,6 +311,40 @@ function Invoke-IntuneAssignmentChecker {
                     -ExportPath $ExportPath `
                     -ScopeTagFilter $ScopeTagFilter
             }
+            '17' {
+                # -ScopeTagStatus is only passed when supplied, so the interactive menu can prompt for it.
+                $scopeTagReportParams = @{
+                    ExportToCSV    = $ExportToCSV
+                    ExportPath     = $ExportPath
+                    ScopeTagFilter = $ScopeTagFilter
+                }
+                if ($PSBoundParameters.ContainsKey('ScopeTagStatus')) {
+                    $scopeTagReportParams['ScopeTagStatus'] = $ScopeTagStatus
+                }
+                Get-IntuneScopeTagReport @scopeTagReportParams
+            }
+            '18' {
+                $deepKeyword = $SettingKeyword
+                if ([string]::IsNullOrWhiteSpace($deepKeyword)) {
+                    $deepKeyword = Read-Host 'Search configured settings for keyword (blank to cancel)'
+                }
+                if ([string]::IsNullOrWhiteSpace($deepKeyword)) {
+                    Write-Host 'Deep setting search cancelled.' -ForegroundColor Yellow
+                    break
+                }
+
+                $excludeCompliance = $ExcludeComplianceFromDeepSearch
+                if (-not $parameterMode) {
+                    $includeAnswer = Read-Host 'Include device compliance policies? (Y/n)'
+                    $excludeCompliance = $includeAnswer -match '^(?i:n|no)$'
+                }
+
+                Search-IntuneSettingDeep `
+                    -Keyword $deepKeyword `
+                    -ExcludeCompliance:$excludeCompliance `
+                    -ExportToCSV:$ExportToCSV `
+                    -ExportPath $ExportPath
+            }
             {$_ -eq 'T' -or $_ -eq 't'} {
                 Switch-Tenant
             }
@@ -314,7 +367,7 @@ function Invoke-IntuneAssignmentChecker {
                 Start-Process "https://github.com/ugurkocde/IntuneAssignmentChecker"
             }
             default {
-                Write-Host "Invalid choice, please select 1-16, T, 98, 99, or 0." -ForegroundColor Red
+                Write-Host "Invalid choice, please select 1-18, T, 98, 99, or 0." -ForegroundColor Red
             }
         }
 

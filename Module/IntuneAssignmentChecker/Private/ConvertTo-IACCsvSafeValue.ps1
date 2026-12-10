@@ -7,6 +7,6 @@ function ConvertTo-IACCsvSafeValue {
 
     if ($null -eq $Value) { return $null }
     $text = "$Value"
-    if ($text -match '^[=+\-@\t\r]') { return "'$text" }
+    if ($text -match '^[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]') { return "'$text" }
     return $text
 }

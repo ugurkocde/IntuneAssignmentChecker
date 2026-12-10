@@ -7,6 +7,11 @@ BeforeAll {
 
     . (Join-Path $modulePrivate 'Get-PolicyPlatform.ps1')
     . (Join-Path $modulePrivate 'Get-ScopeTagNames.ps1')
+    . (Join-Path $modulePrivate 'Test-ImportedAdministrativeTemplate.ps1')
+    . (Join-Path $modulePrivate 'Get-IACNoAssignmentPlaceholder.ps1')
+    . (Join-Path $modulePrivate 'Get-IntuneCategoryDefinition.ps1')
+    . (Join-Path $modulePrivate 'Invoke-IntuneCategoryScan.ps1')
+    . (Join-Path $modulePrivate 'Get-IACScopeTagInventory.ps1')
     . (Join-Path $moduleRoot 'html-export.ps1')
     . (Join-Path $moduleRoot 'Public/New-IntuneHTMLReport.ps1')
     . (Join-Path $moduleRoot 'Public/Invoke-IntuneAssignmentChecker.ps1')
@@ -108,6 +113,26 @@ Describe 'HTML report CSV companion' {
         $row.Name | Should -BeExactly 'Windows 11 24H2'
         $row.Platform | Should -BeExactly Windows
         $row.AssignmentType | Should -BeExactly 'All Devices'
+    }
+
+    It 'inserts tenant text literally and keeps the Excel and CSV buttons escaping formulas' {
+        $name = ('$_', '$&', '$`', "$'") -join ' '
+        Mock Get-IntuneEntities {
+            if ($EntityType -eq 'deviceConfigurations') {
+                return @([PSCustomObject]@{ id = 'cfg-1'; displayName = $name; roleScopeTagIds = @('0'); '@odata.type' = '#microsoft.graph.windows10GeneralConfiguration' })
+            }
+            @()
+        }
+        $htmlPath = Join-Path $TestDrive 'literal/report.html'
+        New-Item -ItemType Directory -Path (Split-Path $htmlPath -Parent) -Force | Out-Null
+
+        Export-HTMLReport -FilePath $htmlPath -SkipCSVReport
+
+        $html = Get-Content -LiteralPath $htmlPath -Raw
+        $html.Contains([System.Net.WebUtility]::HtmlEncode($name)) | Should -BeTrue
+        ([regex]::Matches($html, '</html>')).Count | Should -Be 1
+        $html | Should -Match "\{ extend: 'excelHtml5', escapeExcelFormulae: true \}"
+        $html | Should -Match "\{ extend: 'csvHtml5', escapeExcelFormulae: true \}"
     }
 
     It 'uses the HTML base path for the CSV companion by default' {
@@ -296,7 +321,7 @@ Describe 'HTML report CSV companion' {
         $row[0].Category | Should -BeExactly 'Required Applications'
         $row[0].Platform | Should -BeExactly 'iOS/iPadOS'
         Should -Invoke Invoke-IACGraphRequest -Exactly 1 -ParameterFilter {
-            $Uri -like '*deviceAppManagement/mobileApps?*' -and $Uri -like '*$select=id,displayName,roleScopeTagIds*'
+            $Uri -like '*deviceAppManagement/mobileApps?*isAssigned*' -and $Uri -like '*$select=id,displayName,roleScopeTagIds*'
         }
     }
 
@@ -305,6 +330,63 @@ Describe 'HTML report CSV companion' {
         (Get-Command New-IntuneHTMLReport).Parameters.Keys | Should -Contain 'NoCSVReport'
         (Get-Command Invoke-IntuneAssignmentChecker).Parameters.Keys | Should -Contain 'CSVReportPath'
         (Get-Command Invoke-IntuneAssignmentChecker).Parameters.Keys | Should -Contain 'NoCSVReport'
+        (Get-Command New-IntuneHTMLReport).Parameters.Keys | Should -Contain 'AppendDateToFileName'
+        (Get-Command Invoke-IntuneAssignmentChecker).Parameters.Keys | Should -Contain 'AppendDateToFileName'
+    }
+
+    Context 'Date suffix in report file names' {
+        BeforeEach {
+            # Fixed date for the file-name suffix; other Get-Date calls (report header) stay real.
+            Mock Get-Date { if ($Format) { [datetime]::Now.ToString($Format) } else { [datetime]::Now } }
+            Mock Get-Date { '20260827' } -ParameterFilter { $Format -eq 'yyyyMMdd' }
+        }
+
+        It 'keeps the default file name when the switch is not used' {
+            $directory = Join-Path $TestDrive 'dated-none'
+            New-IntuneHTMLReport -HTMLReportPath $directory
+
+            (Join-Path $directory 'IntuneAssignmentReport.html') | Should -Exist
+            (Join-Path $directory 'IntuneAssignmentReport.csv') | Should -Exist
+            (Join-Path $directory 'IntuneAssignmentReport_20260827.html') | Should -Not -Exist
+        }
+
+        It 'adds the date to the default file name in a directory path and the CSV companion follows' {
+            $directory = Join-Path $TestDrive 'dated-dir'
+            New-IntuneHTMLReport -HTMLReportPath $directory -AppendDateToFileName
+
+            (Join-Path $directory 'IntuneAssignmentReport_20260827.html') | Should -Exist
+            (Join-Path $directory 'IntuneAssignmentReport_20260827.csv') | Should -Exist
+        }
+
+        It 'adds the date before the extension of an explicit HTML path' {
+            $htmlPath = Join-Path $TestDrive 'dated-file/report.html'
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -AppendDateToFileName
+
+            (Join-Path $TestDrive 'dated-file/report_20260827.html') | Should -Exist
+            (Join-Path $TestDrive 'dated-file/report_20260827.csv') | Should -Exist
+            $htmlPath | Should -Not -Exist
+        }
+
+        It 'applies the dated HTML name to a CSV directory but leaves an explicit CSV path unchanged' {
+            $htmlPath = Join-Path $TestDrive 'dated-csv/report.html'
+            $csvDirectory = Join-Path $TestDrive 'dated-csv-central'
+            $csvPath = Join-Path $TestDrive 'dated-csv-explicit/intune.csv'
+
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -CSVReportPath $csvDirectory -AppendDateToFileName
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -CSVReportPath $csvPath -AppendDateToFileName
+
+            (Join-Path $csvDirectory 'report_20260827.csv') | Should -Exist
+            $csvPath | Should -Exist
+            (Join-Path $TestDrive 'dated-csv-explicit/intune_20260827.csv') | Should -Not -Exist
+        }
+
+        It 'works together with HTML-only output' {
+            $htmlPath = Join-Path $TestDrive 'dated-html-only/report.html'
+            New-IntuneHTMLReport -HTMLReportPath $htmlPath -NoCSVReport -AppendDateToFileName
+
+            (Join-Path $TestDrive 'dated-html-only/report_20260827.html') | Should -Exist
+            (Join-Path $TestDrive 'dated-html-only/report_20260827.csv') | Should -Not -Exist
+        }
     }
 
     Context 'Invoke-IntuneAssignmentChecker report dispatch' {
@@ -346,6 +428,12 @@ Describe 'HTML report CSV companion' {
             Should -Invoke New-IntuneHTMLReport -Exactly 1 -ParameterFilter {
                 $NoCSVReport -and -not $CSVReportPath
             }
+        }
+
+        It 'passes AppendDateToFileName through and treats it as a report request' {
+            Invoke-IntuneAssignmentChecker -AppendDateToFileName
+
+            Should -Invoke New-IntuneHTMLReport -Exactly 1 -ParameterFilter { $AppendDateToFileName }
         }
 
         It 'rejects contradictory report options before attempting authentication' {

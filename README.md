@@ -86,8 +86,11 @@ IntuneAssignmentChecker
 - 🔄 Version check on connect with an update notice when a newer PSGallery release is available
 - 📊 Detailed reporting of Configuration Profiles, Compliance Policies, and Applications
 - 🧩 Imported Administrative Template coverage across assignment checks, search, CSV exports, and HTML reports
+- 🔎 Deep search of configured setting names and values across Settings Catalog, device configuration, custom OMA-URI, macOS/iOS XML payloads, Administrative Templates, and compliance policies, with secret values redacted. Endpoint Security coverage is limited to Settings Catalog-based policies and excludes legacy intents (`deviceManagement/intents`)
 - 🔄 Windows Update for Business coverage for Feature Update, Quality Update, and Driver Update profiles plus Quality Update policies
+- 🏷️ Properties Catalog (inventory) policy coverage across assignment checks, search, unassigned policies, CSV exports, and HTML reports
 - 👥 First-class Microsoft 365 group recognition with group type, membership mode, and mail address in group assignment checks and exports
+- 🏷️ Report every scope tag with item counts, plus items with deleted, missing, or specific scope tags, with `Get-IntuneScopeTagReport` and a Scope Tags section in the HTML report
 - 📈 Interactive HTML reports with charts and filterable tables
 
 ## 🎥 Demo
@@ -115,6 +118,21 @@ IntuneAssignmentChecker
 - Microsoft Graph PowerShell SDK
   - Specifically Microsoft.Graph.Authentication
 
+### Constrained Language Mode
+
+IntuneAssignmentChecker is not supported in PowerShell ConstrainedLanguage mode, which App Control for Business (WDAC) and AppLocker enforce on untrusted scripts. When the module loads in any mode other than FullLanguage, `Import-Module` stops immediately with an error that names the current language mode and links to this section.
+
+The module and its Microsoft.Graph.Authentication dependency rely on .NET types and object construction that ConstrainedLanguage mode blocks, so there is no reduced-functionality fallback.
+
+Supported options:
+
+- Let your application control policy trust the module so it runs in FullLanguage, for example by signing it with a trusted code-signing certificate or adding a publisher or file hash rule. Trusted code runs in FullLanguage even when your interactive session is constrained.
+- Run the module from a management workstation that has no script enforcement.
+
+To check the language mode your session reports, run `$ExecutionContext.SessionState.LanguageMode`. The module checks the mode it runs in, which can differ from the interactive session when the policy trusts the module.
+
+If you sign the module yourself, you may need to re-sign it after each update.
+
 ### Required Permissions
 
 Your Entra ID application registration needs these permissions:
@@ -129,7 +147,9 @@ Your Entra ID application registration needs these permissions:
 | DeviceManagementManagedDevices.Read.All | Application | Read Microsoft Intune devices |
 | DeviceManagementScripts.Read.All | Application | Read device management and health scripts |
 | CloudPC.Read.All | Application | Read Windows 365 Cloud PC provisioning policies and settings |
-| DeviceManagementRBAC.Read.All | Application | Read role scope tags for scope tag display and filtering |
+| DeviceManagementRBAC.Read.All | Application | Read role scope tags for scope tag display and filtering, and required for the scope tag report |
+
+Properties Catalog policies use the existing `DeviceManagementConfiguration.Read.All` permission (no new permission). The category is optional: tenants where it is unavailable are skipped without failing the run.
 
 For interactive authentication, IntuneAssignmentChecker automatically requests the delegated versions of these permissions during sign-in. Administrator consent is still required.
 
@@ -370,6 +390,9 @@ New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -CSVR
 # Preserve the previous HTML-only behavior when no CSV is wanted
 New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -NoCSVReport
 
+# Keep historical reports: IntuneAssignmentReport_yyyyMMdd.html (and .csv)
+New-IntuneHTMLReport -HTMLReportPath "C:\Temp\IntuneAssignmentReport.html" -AppendDateToFileName
+
 # Simulate what policies a user would receive if added to a group
 Test-IntuneGroupMembership -UserPrincipalNames "user@contoso.com" -SimulateTargetGroup "Marketing Team"
 
@@ -388,6 +411,12 @@ Search-IntunePolicy -PolicySearchTerm "BitLocker"
 # Search configured settings across policies (Settings Catalog + Endpoint Security)
 Search-IntuneSetting -SearchTerm "BitLocker"
 
+# Deep search configured names and values across policy families, including decoded XML/plist payloads
+Search-IntuneSettingDeep -Keyword "Audit Group Membership"
+Search-IntuneSettingDeep -Keyword "MicrosoftEntraSSO" -ExportToCSV -ExportPath "C:\Temp\DeepSearch.csv"
+$settings = Search-IntuneSettingDeep -Keyword "Telemetry" -ExcludeCompliance -PassThru
+Invoke-IntuneAssignmentChecker -SearchSettingDeep -SettingKeyword "Telemetry" -ExcludeComplianceFromDeepSearch -ExportToCSV
+
 # Return automation-friendly objects while retaining the normal console experience
 $records = Get-IntuneAllPolicies -PassThru
 $records | Where-Object AssignmentMode -eq 'Exclude'
@@ -405,6 +434,15 @@ Get-IntuneEffectiveAssignment -UserPrincipalName 'user@contoso.com' -DeviceName 
 $effective = Get-IntuneEffectiveAssignment -UserPrincipalName 'user@contoso.com' `
     -DeviceName 'Laptop123' -PassThru -ExportPath 'C:\Temp\EffectiveAssignments.csv'
 $effective | Where-Object EffectiveState -in 'Excluded', 'Unknown'
+
+# List every scope tag with item counts, then all items with a deleted or missing scope tag
+Get-IntuneScopeTagReport -ScopeTagStatus Issues
+
+# List all items that carry the "Finance" scope tag and export them to CSV
+Get-IntuneScopeTagReport -ScopeTagFilter 'Finance' -ExportToCSV -ExportPath 'C:\Temp\IntuneScopeTagReport.csv'
+
+# The same report from the menu entry point, limited to items that reference a deleted scope tag
+Invoke-IntuneAssignmentChecker -ShowScopeTagReport -ScopeTagStatus Deleted
 
 # Capture the tenant assignment baseline as deterministic, schema-versioned JSON
 Export-IntuneAssignmentSnapshot -Path 'C:\IntuneSnapshots\assignments.json' -Force
@@ -501,7 +539,10 @@ automation. `-CSVReportPath` accepts either a `.csv` file or a directory; when a
 directory is supplied, the HTML report's base name is reused. Missing values are
 exported as empty fields, while the absence of an assignment filter is represented
 consistently as `None`. Values beginning with spreadsheet formula prefixes are
-escaped with a leading apostrophe. Use `-NoCSVReport` for HTML-only output.
+escaped with a leading apostrophe. Use `-NoCSVReport` for HTML-only output. Add
+`-AppendDateToFileName` to insert the local date (`_yyyyMMdd`) before the HTML file
+extension, for example `IntuneAssignmentReport_20260827.html`; the derived CSV
+companion follows, while an explicit `.csv` path is used as given.
 
 `Test-IntuneAssignmentFilter` reads the managed device from the Microsoft Graph
 beta `managedDevices` endpoint and returns an
@@ -527,6 +568,7 @@ Available cmdlets:
 | `Get-IntuneAllDevicesAssignment`   | Show all 'All Devices' assignments                                    |
 | `New-IntuneHTMLReport`             | Generate interactive HTML and flat CSV companion reports              |
 | `Get-IntuneUnassignedPolicy`       | Show policies without assignments                                     |
+| `Get-IntuneScopeTagReport`         | List scope tags with item counts and items with deleted, missing, or specific scope tags |
 | `Get-IntuneEmptyGroup`             | Check for empty groups used in assignments                            |
 | `Get-IntuneFailedAssignment`       | Show all failed policy assignments                                    |
 | `Compare-IntuneGroupAssignment`    | Compare assignments between two or more groups                        |
@@ -535,6 +577,7 @@ Available cmdlets:
 | `Test-IntuneAssignmentFilter`      | Safely evaluate a managed-device assignment filter with tri-state output  |
 | `Search-IntunePolicy`              | Reverse lookup: find all assignment targets for a policy name         |
 | `Search-IntuneSetting`             | Search configured settings across all policies                        |
+| `Search-IntuneSettingDeep`         | Search configured setting names and values across policy families     |
 | `Update-IntuneSettingDefinition`   | Refresh the local Settings Catalog definition cache                   |
 | `Invoke-IntuneAssignmentChecker`   | Launch the interactive menu (aliased as `IntuneAssignmentChecker`)    |
 
@@ -546,6 +589,17 @@ Common parameters on assignment cmdlets:
 | `-ExportPath`            | Path to export the CSV file                                |
 | `-ScopeTagFilter`        | Filter results by scope tag name                           |
 | `-PassThru`              | Return `IntuneAssignmentChecker.AssignmentRecord` objects  |
+
+Parameters of `Get-IntuneScopeTagReport` (also available on `Invoke-IntuneAssignmentChecker`, which opens this report with `-ShowScopeTagReport`):
+
+| Parameter                | Description                                                |
+| ------------------------ | ---------------------------------------------------------- |
+| `-ScopeTagStatus`        | Which items to list: `All` (default), `Issues` (deleted or missing scope tags), `Deleted`, or `Missing` |
+| `-ScopeTagFilter`        | Only items that carry the scope tag with this name (case-insensitive) |
+| `-ExportToCSV`, `-ExportPath` | Export the listed rows to CSV (default file name `IntuneScopeTagReport.csv`) |
+| `-PassThru`              | Return one object per item with `Category`, `Name`, `ID`, `ScopeTags`, `ScopeTagIds`, `Status`, and `Note` |
+
+Each item has the status `OK`, `DeletedScopeTag` (a scope tag ID that no longer exists, shown as `Deleted (id: N)`), `NoScopeTag` (no scope tag, confirmed with a single-item lookup), or `NotSupported` (the item type does not expose scope tags). The report reads item metadata only, makes no per-item assignment calls, and requires the `DeviceManagementRBAC.Read.All` permission. It stops with an error when the scope tag list cannot be read, because otherwise every custom scope tag would look deleted.
 
 Common parameters on `Connect-IntuneAssignmentChecker`:
 
@@ -576,6 +630,7 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
    - View all policies and apps assigned to specific groups
    - Supports checking multiple groups
    - Shows assignment types (Include/Exclude)
+   - Includes macOS shell scripts under Platform Scripts. They also appear in **Show All Policies and Their Assignments** and in policy search.
    - Recognizes Microsoft 365, security, mail-enabled security, and distribution groups
    - Shows group type, assigned/dynamic membership, and mail address in the console and CSV export
    - Covers Intune policy and app assignments only; Exchange, Teams, SharePoint, and other Microsoft 365 service policies/content are outside this module's scope
@@ -658,6 +713,21 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
     - Search 17,000+ setting definitions across Settings Catalog and Endpoint Security policies
     - Shows which policies configure a given setting and the configured value
     - Supports abbreviation expansion and fuzzy matching
+
+17. **Scope Tag Report (deleted, missing, or specific scope tags)**
+
+    - Lists every scope tag with its item count, including tags without items
+    - Finds items that reference a deleted scope tag or have no scope tag, and items that carry a specific scope tag
+    - Prompts for a status filter and an optional scope tag name; also available as `-ShowScopeTagReport` with `-ScopeTagStatus` and `-ScopeTagFilter`
+    - Supports CSV export; the HTML report also gets a Scope Tags section
+
+- **[18] Deep Search Configured Intune Settings (Read Only)**
+  - Searches what is configured in Settings Catalog, device configuration, custom OMA-URI, Administrative Template, and device compliance policies. Endpoint Security coverage is limited to Settings Catalog-based policies and excludes legacy intents (`deviceManagement/intents`)
+  - Decodes macOS/iOS XML and plist payloads with DTD processing and external entity resolution disabled
+  - Resolves Settings Catalog choice IDs to their Microsoft Graph labels, so you can search by a label such as "Success", and keeps the raw ID in `RawValue`
+  - Never matches or displays values identified as secret. Text values under sensitive names such as "password" are hidden. On/off values stay visible, as do number and choice values in Microsoft-defined settings such as minimum password length. Treat exported CSV files as internal configuration data
+  - Also available as `Search-IntuneSettingDeep` or `Invoke-IntuneAssignmentChecker -SearchSettingDeep -SettingKeyword <text>`; requires no additional Graph permissions
+  - Reports policies it could not read, because a search with scan errors cannot prove a setting is absent. Signed profiles, plist array values, and Administrative Template presentation values are not searched
 
 ### 🛠️ System Options
 
