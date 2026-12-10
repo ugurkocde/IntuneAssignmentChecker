@@ -245,6 +245,7 @@ function Compare-IntuneGroupAssignment {
         "Windows Quality Update Profiles"     = "WindowsQualityUpdates"
         "Windows Driver Update Profiles"      = "WindowsDriverUpdates"
         "Windows Quality Update Policies"     = "WindowsQualityUpdatePolicies"
+        "Properties Catalog Policies"         = "PropertiesCatalog"
         "Endpoint Security - Antivirus"       = "AntivirusProfiles"
         "Endpoint Security - Disk Encryption" = "DiskEncryptionProfiles"
         "Endpoint Security - Firewall"        = "FirewallProfiles"
