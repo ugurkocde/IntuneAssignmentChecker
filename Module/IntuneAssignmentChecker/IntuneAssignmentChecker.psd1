@@ -50,6 +50,9 @@
             ProjectUri   = 'https://github.com/ugurkocde/IntuneAssignmentChecker'
             IconUri      = ''
             ReleaseNotes = @'
+Unreleased:
+- Add Subresource Integrity (sha384) and crossorigin to all CDN stylesheets and scripts in the HTML report, and update jQuery to 3.7.1 and JSZip to 3.10.1.
+
 Version 4.5.0:
 - Cover Intune Properties Catalog (inventory) policies across user, group, device, all-policies, search, unassigned, effective, snapshot, CSV and HTML results (issue #146).
 - Suppress permission warnings when scanning unavailable optional categories such as Properties Catalog.
