@@ -76,25 +76,13 @@ function Get-IntuneConditionalAccessAssignment {
     }
 
     $checkNestedGroups = if ($PSBoundParameters.ContainsKey('IncludeNestedGroups')) { [bool]$IncludeNestedGroups } else { $true }
-    $graphBase = $script:GraphEndpoint.TrimEnd('/')
 
     Write-Host 'Reading Conditional Access policies...' -ForegroundColor Cyan
     try {
-        $policies = @((Invoke-IACGraphRequest -Uri "$graphBase/beta/identity/conditionalAccess/policies" -Method GET).value |
-                Where-Object { $null -ne $_ })
+        $policies = @(Get-IACConditionalAccessPolicy)
     }
     catch {
-        $message = $_.Exception.Message
-        $statusCode = if ($_.Exception.Data.Contains('StatusCode')) { $_.Exception.Data['StatusCode'] } else { $null }
-        if ($statusCode -eq 403 -or $message -match '(?i)\b403\b|Forbidden|Authorization_RequestDenied|AccessDenied') {
-            Write-Error ("Microsoft Graph refused to list Conditional Access policies. Grant Policy.Read.All: " +
-                "as an application permission with admin consent for certificate, client secret or token sign-in, " +
-                "or as a delegated permission for interactive sign-in, where the account also needs a role that can " +
-                "read Conditional Access, such as Global Reader or Security Reader. Details: $message")
-        }
-        else {
-            Write-Error "Could not read Conditional Access policies: $message"
-        }
+        Write-Error (Get-IACConditionalAccessErrorMessage -ErrorRecord $_)
         return
     }
     Write-Host "  Retrieved $($policies.Count) policies." -ForegroundColor DarkGray

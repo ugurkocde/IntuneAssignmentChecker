@@ -28,6 +28,12 @@ function Invoke-IntuneCategoryScan {
         [Parameter(Mandatory = $false)]
         [string]$ProgressVerb = 'Fetching',
 
+        # Steps the caller runs after the scan, counted in the progress total, so
+        # [n/total] stays correct when the caller prints its own later steps.
+        [Parameter(Mandatory = $false)]
+        [ValidateRange(0, 100)]
+        [int]$AdditionalProgressSteps = 0,
+
         # Caller-owned cache keyed by EntityType string; lets multi-target loops fetch
         # each entity set once per run.
         [Parameter(Mandatory = $false)]
@@ -113,12 +119,13 @@ function Invoke-IntuneCategoryScan {
 
     $fetchableCategories = @($Categories | Where-Object { -not $_.BucketOnly })
     $totalCategories = $fetchableCategories.Count
+    $progressTotal = $totalCategories + $AdditionalProgressSteps
     $currentCategory = 0
 
     foreach ($category in $fetchableCategories) {
         $currentCategory++
         if ($ShowProgress) {
-            Write-Host "[$currentCategory/$totalCategories] $ProgressVerb $($category.DisplayName)..." -ForegroundColor Yellow
+            Write-Host "[$currentCategory/$progressTotal] $ProgressVerb $($category.DisplayName)..." -ForegroundColor Yellow
         }
 
         try {

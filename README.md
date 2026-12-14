@@ -87,7 +87,7 @@ IntuneAssignmentChecker
 - 📊 Detailed reporting of Configuration Profiles, Compliance Policies, and Applications
 - 🧩 Imported Administrative Template coverage across assignment checks, search, CSV exports, and HTML reports
 - 🔎 Deep search of configured setting names and values across Settings Catalog, device configuration, custom OMA-URI, macOS/iOS XML payloads, Administrative Templates, and compliance policies, with secret values redacted. Endpoint Security coverage is limited to Settings Catalog-based policies and excludes legacy intents (`deviceManagement/intents`)
-- 🛡️ Conditional Access group check: which Conditional Access policies include or exclude a group, directly or through a parent group
+- 🛡️ Conditional Access in group checks: which Conditional Access policies include or exclude a group, directly or through a parent group
 - 🔄 Windows Update for Business coverage for Feature Update, Quality Update, and Driver Update profiles plus Quality Update policies
 - 🏷️ Properties Catalog (inventory) policy coverage across assignment checks, search, unassigned policies, CSV exports, and HTML reports
 - 👥 First-class Microsoft 365 group recognition with group type, membership mode, and mail address in group assignment checks and exports
@@ -149,7 +149,7 @@ Your Entra ID application registration needs these permissions:
 | DeviceManagementScripts.Read.All | Application | Read device management and health scripts |
 | CloudPC.Read.All | Application | Read Windows 365 Cloud PC provisioning policies and settings |
 | DeviceManagementRBAC.Read.All | Application | Read role scope tags for scope tag display and filtering, and required for the scope tag report |
-| Policy.Read.All | Application | Read Conditional Access policies for the Conditional Access group check |
+| Policy.Read.All | Application | Read Conditional Access policies for the group check and the Conditional Access check |
 
 Properties Catalog policies use the existing `DeviceManagementConfiguration.Read.All` permission (no new permission). The category is optional: tenants where it is unavailable are skipped without failing the run.
 
@@ -161,7 +161,7 @@ For certificate, client secret, managed identity, or pre-fetched token authentic
 
 > **Existing app registrations**: Add `GroupMember.Read.All` and grant administrator consent before removing `Group.Read.All`. After confirming the updated module works, remove `Group.Read.All` from the configured API permissions and revoke its application consent. Updating the app registration manifest alone might not remove an existing service principal consent grant.
 
-> **Conditional Access**: `Policy.Read.All` is used only by `Get-IntuneConditionalAccessAssignment` (menu option 19). Microsoft Graph documents it as the least-privileged permission for listing Conditional Access policies. It also allows reading the tenant's other policies, such as authentication method and token lifetime policies, but not changing them. Without it, every other feature works and the Conditional Access check reports that access was refused. With interactive sign-in, the account also needs an Entra role that can read Conditional Access, such as Global Reader or Security Reader.
+> **Conditional Access**: `Policy.Read.All` is used only to read Conditional Access policies, for `Get-IntuneConditionalAccessAssignment` (menu option 19) and the Conditional Access section of the group check (option 2). Microsoft Graph documents it as the least-privileged permission for listing Conditional Access policies. It also allows reading the tenant's other policies, such as authentication method and token lifetime policies, but not changing them. Without it, every other feature works: option 19 reports that access was refused, and the group check shows a warning in place of its Conditional Access section. With interactive sign-in, the account also needs an Entra role that can read Conditional Access, such as Global Reader or Security Reader.
 
 > **Hidden memberships**: Reading groups with hidden membership requires the additional `Member.Read.Hidden` application permission. IntuneAssignmentChecker does not request this permission by default.
 
@@ -642,7 +642,8 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
    - Includes macOS shell scripts under Platform Scripts. They also appear in **Show All Policies and Their Assignments** and in policy search.
    - Recognizes Microsoft 365, security, mail-enabled security, and distribution groups
    - Shows group type, assigned/dynamic membership, and mail address in the console and CSV export
-   - Covers Intune policy and app assignments only; Exchange, Teams, SharePoint, and other Microsoft 365 service policies/content are outside this module's scope
+   - Ends with a Conditional Access Policies section: the Conditional Access policies that include or exclude the group, or a parent group when nested groups are included, with their state and grant controls. The CSV export lists them under the Conditional Access Policy category. `Get-IntuneGroupAssignment -SkipConditionalAccess` leaves the section out; `-PassThru` records cover Intune assignments only
+   - Apart from Conditional Access, covers Intune policy and app assignments only; Exchange, Teams, SharePoint, and other Microsoft 365 service policies/content are outside this module's scope
 
 3. **Check Device(s) Assignments**
    - View all policies and apps assigned to specific devices
@@ -742,7 +743,7 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
   - Lists each Conditional Access policy that includes or excludes the group, with its state (On, Off, Report-only) and grant controls, such as Block access or Require MFA
   - Checks the groups that the group is nested in, because Conditional Access applies nested membership, and shows which group matched. A policy that both includes and excludes the group is reported as Excluded, because exclusion wins
   - Counts the policies that apply only because they target All users; answer Y, or use `-IncludeAllUsersPolicies`, to list them
-  - Also available as `Get-IntuneConditionalAccessAssignment` or `Invoke-IntuneAssignmentChecker -CheckConditionalAccess -GroupNames <names>`; requires `Policy.Read.All`
+  - Also available as `Get-IntuneConditionalAccessAssignment` or `Invoke-IntuneAssignmentChecker -CheckConditionalAccess -GroupNames <names>`; requires `Policy.Read.All`. The group check (option 2) shows the same policies in its Conditional Access Policies section
   - Only checks the users and groups conditions. Users who are excluded individually, and conditions such as apps, platforms and locations, are not evaluated
 
 ### 🛠️ System Options

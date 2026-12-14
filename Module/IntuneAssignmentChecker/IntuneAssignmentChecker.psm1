@@ -40,7 +40,7 @@ $script:RequiredPermissions = @(
     @{ Permission = "DeviceManagementScripts.Read.All";      Reason = "Needed to read device management and health scripts" }
     @{ Permission = "CloudPC.Read.All";                      Reason = "Required to read Windows 365 Cloud PC provisioning policies and settings (optional if W365 not licensed)" }
     @{ Permission = "DeviceManagementRBAC.Read.All";         Reason = "Required to read role scope tags for scope tag display and filtering" }
-    @{ Permission = "Policy.Read.All";                       Reason = "Required to read Conditional Access policies for the Conditional Access group check (optional if you do not use it)" }
+    @{ Permission = "Policy.Read.All";                       Reason = "Required to read Conditional Access policies for the group check and the Conditional Access check (option 19)" }
 )
 
 # Dot-source all private functions

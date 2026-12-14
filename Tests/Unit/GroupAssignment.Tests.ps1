@@ -24,6 +24,7 @@ BeforeAll {
     . (Join-Path $modulePrivate 'Format-AssignmentFilter.ps1')
     . (Join-Path $modulePrivate 'Add-ExportData.ps1')
     . (Join-Path $modulePrivate 'Add-CategoryExportData.ps1')
+    . (Join-Path $modulePrivate 'ConditionalAccess.ps1')
     . (Join-Path $moduleRoot 'Public/Get-IntuneGroupAssignment.ps1')
 
     $script:GraphEndpoint = 'https://graph.test'
@@ -546,5 +547,123 @@ Describe 'Get-IntuneGroupAssignment' {
         $script:consoleLines[$sectionHeader + 4] | Should -Match '^Windows Script\s+Unknown\s'
         $script:consoleLines[$sectionHeader + 5] | Should -Match '^Mac Script\s+macOS\s'
         Should -Invoke Read-Host -Exactly 1 -ParameterFilter { $Prompt -eq 'Include assignments inherited from parent groups? (y/n)' }
+    }
+}
+
+Describe 'Get-IntuneGroupAssignment Conditional Access section' {
+    BeforeAll {
+        $script:caGroupGuid = '11111111-1111-1111-1111-111111111111'
+        $script:caSecondGroupGuid = '22222222-2222-2222-2222-222222222222'
+
+        function New-GroupTestCaPolicy {
+            param([string]$Name, [string]$State = 'enabled', [string[]]$IncludeGroups = @(), [string[]]$ExcludeGroups = @(),
+                [string[]]$IncludeUsers = @(), [string[]]$BuiltInControls = @('block'))
+            @{
+                id            = "policy-$Name"
+                displayName   = $Name
+                state         = $State
+                conditions    = @{ users = @{ includeUsers = $IncludeUsers; includeGroups = $IncludeGroups; excludeGroups = $ExcludeGroups } }
+                grantControls = @{ operator = 'OR'; builtInControls = $BuiltInControls }
+            }
+        }
+    }
+
+    BeforeEach {
+        $script:capturedExport = $null
+        $script:ScopeTagLookup = @{}
+        $script:caPolicies = @(
+            New-GroupTestCaPolicy -Name 'Block unmanaged' -IncludeUsers 'All' -ExcludeGroups $script:caGroupGuid
+            New-GroupTestCaPolicy -Name 'MFA for staff' -State 'enabledForReportingButNotEnforced' -IncludeGroups 'parent-1' -BuiltInControls 'mfa'
+            New-GroupTestCaPolicy -Name 'All users MFA' -IncludeUsers 'All' -BuiltInControls 'mfa'
+            New-GroupTestCaPolicy -Name 'Unrelated' -IncludeGroups '99999999-9999-9999-9999-999999999999'
+        )
+        Mock Write-Host {}
+        Mock Write-Warning {}
+        Mock Get-IntuneEntities { @() }
+        Mock Get-IntuneAssignments { @() }
+        Mock Add-IntentTemplateFamilyInfo {}
+        Mock Get-TransitiveGroupMembership { @([PSCustomObject]@{ id = 'parent-1'; displayName = 'All Staff' }) }
+        Mock Get-GroupInfo {
+            [PSCustomObject]@{
+                Id = $GroupId; DisplayName = "Group $GroupId"; GroupType = 'Security'; MembershipType = 'Assigned'
+                IsMicrosoft365 = $false; Mail = $null; Success = $true
+            }
+        }
+        Mock Export-ResultsIfRequested { $script:capturedExport = @($ExportData) }
+        Mock Invoke-IACGraphRequest { @{ value = @() } }
+        Mock Invoke-IACGraphRequest -ParameterFilter { $Uri -like '*/identity/conditionalAccess/policies' } {
+            @{ value = $script:caPolicies }
+        }
+    }
+
+    It 'counts Conditional Access as the last progress step' {
+        $categoryCount = @(Get-IntuneCategoryDefinition -Audience 'GroupContext' | Where-Object { -not $_.BucketOnly }).Count
+        $total = $categoryCount + 1
+
+        Get-IntuneGroupAssignment -GroupNames $script:caGroupGuid -IncludeNestedGroups
+
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -like "``[1/$total``] *" }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -eq "[$total/$total] Fetching Conditional Access Policies..." }
+    }
+
+    It 'shows and exports the policies that include or exclude the group or a parent group' {
+        Get-IntuneGroupAssignment -GroupNames $script:caGroupGuid -IncludeNestedGroups
+
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -eq '------- Conditional Access Policies -------' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -match '^Block unmanaged\s+On\s+Block access\s+Direct Exclusion' -and $ForegroundColor -eq 'Red' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -match '^MFA for staff\s+Report-only\s+Require MFA\s+Inherited \(via All Staff\)' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -like '1 more policy targets All users and does not exclude this group*Option 19*' }
+        Should -Invoke Write-Host -Exactly 0 -ParameterFilter { "$Object" -match '^(All users MFA|Unrelated)\s' }
+
+        $caRows = @($script:capturedExport | Where-Object Category -eq 'Conditional Access Policy')
+        ($caRows | ForEach-Object Item) | Should -Be @('Block unmanaged (ID: policy-Block unmanaged)', 'MFA for staff (ID: policy-MFA for staff)')
+        $caRows[0].AssignmentReason | Should -BeExactly 'Direct Exclusion (State: On; Controls: Block access)'
+        $caRows[1].AssignmentReason | Should -BeExactly 'Inherited (via All Staff) (State: Report-only; Controls: Require MFA)'
+        $caRows[0].ScopeTags | Should -BeExactly 'N/A'
+        $caRows[0].GroupId | Should -BeExactly $script:caGroupGuid
+        $caRows[0].FilterName | Should -BeExactly ''
+    }
+
+    It 'reads the policies once for several groups' {
+        Get-IntuneGroupAssignment -GroupNames "$script:caGroupGuid, $script:caSecondGroupGuid" -IncludeNestedGroups
+
+        Should -Invoke Invoke-IACGraphRequest -Exactly 1 -ParameterFilter { $Uri -like '*/identity/conditionalAccess/policies' }
+        @($script:capturedExport | Where-Object { $_.Category -eq 'Conditional Access Policy' -and $_.GroupId -eq $script:caSecondGroupGuid }) | ForEach-Object Item |
+            Should -Be @('MFA for staff (ID: policy-MFA for staff)')
+    }
+
+    It 'skips the section with -SkipConditionalAccess' {
+        $categoryCount = @(Get-IntuneCategoryDefinition -Audience 'GroupContext' | Where-Object { -not $_.BucketOnly }).Count
+
+        Get-IntuneGroupAssignment -GroupNames $script:caGroupGuid -IncludeNestedGroups -SkipConditionalAccess
+
+        Should -Invoke Invoke-IACGraphRequest -Exactly 0 -ParameterFilter { $Uri -like '*/identity/conditionalAccess/policies' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -like "``[$categoryCount/$categoryCount``] *" }
+        Should -Invoke Write-Host -Exactly 0 -ParameterFilter { $Object -eq '------- Conditional Access Policies -------' }
+        @($script:capturedExport | Where-Object Category -eq 'Conditional Access Policy').Count | Should -Be 0
+    }
+
+    It 'keeps the Intune results and warns once when the policies cannot be read' {
+        Mock Invoke-IACGraphRequest -ParameterFilter { $Uri -like '*/identity/conditionalAccess/policies' } {
+            $exception = [System.Exception]::new('Insufficient privileges to complete the operation.')
+            $exception.Data['StatusCode'] = 403
+            throw $exception
+        }
+
+        Get-IntuneGroupAssignment -GroupNames "$script:caGroupGuid, $script:caSecondGroupGuid" -IncludeNestedGroups
+
+        Should -Invoke Write-Warning -Exactly 1 -ParameterFilter { $Message -like 'Conditional Access policies were not checked.*Policy.Read.All*' }
+        Should -Invoke Write-Host -Exactly 2 -ParameterFilter { $Object -eq 'Conditional Access policies were not checked; see the warning above.' }
+        @($script:capturedExport | Where-Object Category -eq 'Group').Count | Should -Be 2
+        @($script:capturedExport | Where-Object Category -eq 'Conditional Access Policy').Count | Should -Be 0
+    }
+
+    It 'checks only the group itself when nested groups are off' {
+        Mock Read-Host { 'n' }
+
+        Get-IntuneGroupAssignment -GroupNames $script:caGroupGuid
+
+        @($script:capturedExport | Where-Object Category -eq 'Conditional Access Policy') | ForEach-Object Item |
+            Should -Be @('Block unmanaged (ID: policy-Block unmanaged)')
     }
 }

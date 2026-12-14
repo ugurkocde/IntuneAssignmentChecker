@@ -19,6 +19,7 @@ BeforeAll {
     . (Join-Path $moduleRoot 'Private/ConvertTo-IntuneGroupInfo.ps1')
     . (Join-Path $moduleRoot 'Private/Get-GroupInfo.ps1')
     . (Join-Path $moduleRoot 'Private/Get-TransitiveGroupMembership.ps1')
+    . (Join-Path $moduleRoot 'Private/Get-Separator.ps1')
     . (Join-Path $moduleRoot 'Private/ConditionalAccess.ps1')
     . (Join-Path $moduleRoot 'Private/Show-Menu.ps1')
     . (Join-Path $moduleRoot 'Public/Get-IntuneConditionalAccessAssignment.ps1')
@@ -124,9 +125,69 @@ Describe 'Resolve-IACConditionalAccessGroupMatch' {
         Resolve-IACConditionalAccessGroupMatch -Policy (New-TestCaPolicy -Name A -IncludeGroups $script:OtherId) -GroupPaths $script:Paths | Should -BeNullOrEmpty
     }
 
+    It 'returns the matched group IDs as given in GroupPaths' {
+        $policy = New-TestCaPolicy -Name A -IncludeUsers 'All' -IncludeGroups $script:ParentId -ExcludeGroups $script:GroupId.ToUpperInvariant()
+        $match = Resolve-IACConditionalAccessGroupMatch -Policy $policy -GroupPaths $script:Paths
+
+        $match.ExcludedGroupIds | Should -Be @($script:GroupId)
+        $match.IncludedGroupIds | Should -Be @($script:ParentId)
+        $match.TargetsAllUsers | Should -BeTrue
+    }
+
     It 'returns nothing for a policy without user conditions' {
         Resolve-IACConditionalAccessGroupMatch -Policy @{ id = 'x'; displayName = 'x'; conditions = @{} } -GroupPaths $script:Paths | Should -BeNullOrEmpty
         Resolve-IACConditionalAccessGroupMatch -Policy @{ id = 'y'; displayName = 'y' } -GroupPaths $script:Paths | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Group check wording and table' {
+    BeforeAll {
+        $script:Paths = [ordered]@{
+            $script:GroupId  = 'Direct'
+            $script:ParentId = 'Parent group: All Staff'
+        }
+        $script:ParentMap = @{ $script:ParentId = 'All Staff' }
+
+        function Get-TestReason {
+            param([hashtable]$Policy)
+            $match = Resolve-IACConditionalAccessGroupMatch -Policy $Policy -GroupPaths $script:Paths
+            Get-IACConditionalAccessAssignmentReason -Match $match -DirectGroupId $script:GroupId -ParentGroupMap $script:ParentMap
+        }
+    }
+
+    It 'words matches like the group check''s other assignment reasons' {
+        Get-TestReason (New-TestCaPolicy -Name A -IncludeGroups $script:GroupId) | Should -BeExactly 'Direct Assignment'
+        Get-TestReason (New-TestCaPolicy -Name A -ExcludeGroups $script:GroupId) | Should -BeExactly 'Direct Exclusion'
+        Get-TestReason (New-TestCaPolicy -Name A -IncludeGroups $script:ParentId) | Should -BeExactly 'Inherited (via All Staff)'
+        Get-TestReason (New-TestCaPolicy -Name A -IncludeUsers 'All' -ExcludeGroups $script:ParentId) | Should -BeExactly 'Inherited Exclusion (via All Staff)'
+        Get-TestReason (New-TestCaPolicy -Name A -IncludeUsers 'All') | Should -BeExactly 'All Users'
+        Get-TestReason (New-TestCaPolicy -Name A -IncludeGroups $script:GroupId, $script:ParentId) | Should -BeExactly 'Direct Assignment; Inherited (via All Staff)'
+    }
+
+    It 'colors exclusions and inherited rows and shortens long values' {
+        Mock Write-Host {}
+        $items = @(
+            [PSCustomObject]@{ PolicyName = 'P' * 50; State = 'On'; Controls = 'Block access'; AssignmentReason = 'Direct Exclusion' }
+            [PSCustomObject]@{ PolicyName = 'Two'; State = 'Report-only'; Controls = 'Require MFA'; AssignmentReason = 'Inherited Exclusion (via All Staff)' }
+            [PSCustomObject]@{ PolicyName = 'Three'; State = 'Off'; Controls = 'Require MFA'; AssignmentReason = 'Inherited (via All Staff)' }
+            [PSCustomObject]@{ PolicyName = 'Four'; State = 'On'; Controls = 'Require MFA'; AssignmentReason = 'Direct Assignment' }
+        )
+
+        Show-IACConditionalAccessResultTable -Title 'Conditional Access Policies' -Items $items -Note 'note text'
+
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -like "$('P' * 34)... *" -and $ForegroundColor -eq 'Red' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -like 'Two *' -and $ForegroundColor -eq 'Magenta' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -like 'Three *' -and $ForegroundColor -eq 'DarkYellow' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { "$Object" -like 'Four *' -and $ForegroundColor -eq 'White' }
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -eq 'note text' }
+    }
+
+    It 'shows the empty message' {
+        Mock Write-Host {}
+
+        Show-IACConditionalAccessResultTable -Title 'Conditional Access Policies' -Items @() -EmptyMessage 'Nothing here.'
+
+        Should -Invoke Write-Host -Exactly 1 -ParameterFilter { $Object -eq 'Nothing here.' }
     }
 }
 
