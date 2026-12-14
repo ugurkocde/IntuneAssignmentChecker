@@ -27,6 +27,9 @@ network. The full suite normally completes in under a minute.
 - `Search-IntuneSettingDeep` - mocked Graph coverage of paging, friendly names,
   choice labels, Base64 XML/plist decoding, XML entity safety, secret redaction,
   CSV safety, malformed payloads, empty results, API failures, and menu routing
+- `Get-IntuneConditionalAccessAssignment` - mocked Graph coverage of direct,
+  parent-group and All users matches, exclusion precedence, state and control
+  labels, group lookup, permission errors, CSV safety, and menu routing
 
 **Why these tests matter:** most regressions in this codebase are string-format
 changes that slip past static analysis. Unit tests at this layer catch them.
