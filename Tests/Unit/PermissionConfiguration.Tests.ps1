@@ -25,6 +25,13 @@ Describe 'Least-privilege group permission configuration' {
         $script:moduleScript | Should -Not -Match 'Permission\s*=\s*"Group\.Read\.All"'
     }
 
+    It 'configures and requires Policy.Read.All for the Conditional Access check' {
+        $script:registrationScript | Should -Match '246dd0d5-5bd0-4def-940b-0421030a5b68'
+        $script:registrationScript | Should -Match 'displayName\s*=\s*"Policy\.Read\.All"'
+        $script:moduleScript | Should -Match 'Permission\s*=\s*"Policy\.Read\.All"'
+        $script:readme | Should -Match '\|\s*Policy\.Read\.All\s*\|\s*Application\s*\|'
+    }
+
     It 'documents the least-privilege permission and migration path' {
         $script:readme | Should -Match '\|\s*GroupMember\.Read\.All\s*\|\s*Application\s*\|'
         $script:readme | Should -Match 'Add `GroupMember\.Read\.All` and grant administrator consent before removing `Group\.Read\.All`'

@@ -112,6 +112,12 @@ function Invoke-IntuneAssignmentChecker {
         [Parameter(Mandatory = $false, HelpMessage = "Setting keyword to search for")]
         [string]$SettingKeyword,
 
+        [Parameter(Mandatory = $false, HelpMessage = "Check which Conditional Access policies include or exclude the groups in -GroupNames")]
+        [switch]$CheckConditionalAccess,
+
+        [Parameter(Mandatory = $false, HelpMessage = "With -CheckConditionalAccess, also list policies that apply only because they target All users")]
+        [switch]$IncludeAllUsersPolicies,
+
         [Parameter(Mandatory = $false, HelpMessage = "Show all policies that would apply to a User on a specific Device")]
         [switch]$CheckUserAndDevice,
 
@@ -164,6 +170,7 @@ function Invoke-IntuneAssignmentChecker {
     elseif ($CheckUserAndDevice)       { $parameterMode = $true; $selectedOption = '16' }
     elseif ($ShowScopeTagReport)       { $parameterMode = $true; $selectedOption = '17' }
     elseif ($SearchSettingDeep)        { $parameterMode = $true; $selectedOption = '18' }
+    elseif ($CheckConditionalAccess)   { $parameterMode = $true; $selectedOption = '19' }
 
     # Any report output option implies GenerateHTMLReport.
     if (-not $parameterMode -and ($HTMLReportPath -or $CSVReportPath -or $NoCSVReport -or $AppendDateToFileName)) {
@@ -345,6 +352,40 @@ function Invoke-IntuneAssignmentChecker {
                     -ExportToCSV:$ExportToCSV `
                     -ExportPath $ExportPath
             }
+            '19' {
+                # Export uses the shared contract: -ExportToCSV with optional -ExportPath, or the
+                # shared export prompt in the menu.
+                $caParams = @{
+                    ExportToCSV = $ExportToCSV
+                    ExportPath  = $ExportPath
+                }
+                if ($parameterMode) {
+                    # The command prompts for groups when -GroupNames is blank, as option 2 does.
+                    $caParams['GroupNames'] = $GroupNames
+                    # Parent groups are checked unless -IncludeNestedGroups:$false is passed.
+                    if ($PSBoundParameters.ContainsKey('IncludeNestedGroups')) {
+                        $caParams['IncludeNestedGroups'] = [bool]$IncludeNestedGroups
+                    }
+                    if ($IncludeAllUsersPolicies) {
+                        $caParams['IncludeAllUsersPolicies'] = $true
+                    }
+                }
+                else {
+                    Write-Host 'Please enter Group names or Object IDs, separated by commas (,), or leave blank to cancel: ' -ForegroundColor Cyan
+                    $caGroupInput = Read-Host
+                    if ([string]::IsNullOrWhiteSpace($caGroupInput)) {
+                        Write-Host 'Conditional Access check cancelled.' -ForegroundColor Yellow
+                        break
+                    }
+                    $caParams['GroupNames'] = $caGroupInput
+                    $allUsersAnswer = Read-Host 'Also list policies that apply only because they target All users? (y/N)'
+                    if ($allUsersAnswer -match '^(?i:y|yes)$') {
+                        $caParams['IncludeAllUsersPolicies'] = $true
+                    }
+                }
+
+                Get-IntuneConditionalAccessAssignment @caParams
+            }
             {$_ -eq 'T' -or $_ -eq 't'} {
                 Switch-Tenant
             }
@@ -367,7 +408,7 @@ function Invoke-IntuneAssignmentChecker {
                 Start-Process "https://github.com/ugurkocde/IntuneAssignmentChecker"
             }
             default {
-                Write-Host "Invalid choice, please select 1-18, T, 98, 99, or 0." -ForegroundColor Red
+                Write-Host "Invalid choice, please select 1-19, T, 98, 99, or 0." -ForegroundColor Red
             }
         }
 

@@ -33,6 +33,7 @@
         'Search-IntunePolicy'
         'Search-IntuneSetting'
         'Search-IntuneSettingDeep'
+        'Get-IntuneConditionalAccessAssignment'
         'Update-IntuneSettingDefinition'
     )
     CmdletsToExport   = @()

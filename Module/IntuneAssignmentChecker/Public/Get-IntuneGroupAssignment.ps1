@@ -18,7 +18,11 @@ function Get-IntuneGroupAssignment {
         [string]$ScopeTagFilter,
 
         [Parameter(Mandatory = $false)]
-        [switch]$PassThru
+        [switch]$PassThru,
+
+        # Leaves out the Conditional Access section, for example when Policy.Read.All is not granted.
+        [Parameter(Mandatory = $false)]
+        [switch]$SkipConditionalAccess
     )
 
     Write-Host "Group selection chosen" -ForegroundColor Green
@@ -58,6 +62,13 @@ function Get-IntuneGroupAssignment {
     $categories = Get-IntuneCategoryDefinition -Audience 'GroupContext'
     # Shared across groups so each entity set is fetched from Graph once per run
     $entityCache = @{}
+
+    # Conditional Access policies are Entra ID policies rather than Intune categories. They are
+    # read once, for the first group, and shown as the last step and section for every group.
+    $conditionalAccessPolicies = $null
+    $conditionalAccessError = $null
+    $conditionalAccessSteps = if ($SkipConditionalAccess) { 0 } else { 1 }
+    $conditionalAccessStep = @($categories | Where-Object { -not $_.BucketOnly }).Count + 1
 
     foreach ($groupInput in $groupInputs) {
         Write-Host "`nProcessing input: $groupInput" -ForegroundColor Yellow
@@ -203,8 +214,57 @@ function Get-IntuneGroupAssignment {
             }
         }
 
-        $scanResult = Invoke-IntuneCategoryScan -Categories $categories -ProcessEntity $processEntity -AssignmentGroupIds $allGroupIds -ShowProgress -EntityCache $entityCache -BuildRecords:$PassThru
+        $scanResult = Invoke-IntuneCategoryScan -Categories $categories -ProcessEntity $processEntity -AssignmentGroupIds $allGroupIds -ShowProgress -EntityCache $entityCache -BuildRecords:$PassThru -AdditionalProgressSteps $conditionalAccessSteps
         $relevantPolicies = $scanResult.Buckets
+
+        # Conditional Access: which policies include or exclude this group or its parent groups.
+        $conditionalAccessItems = @()
+        $conditionalAccessNote = $null
+        if (-not $SkipConditionalAccess) {
+            Write-Host "[$conditionalAccessStep/$conditionalAccessStep] Fetching Conditional Access Policies..." -ForegroundColor Yellow
+            if ($null -eq $conditionalAccessPolicies -and $null -eq $conditionalAccessError) {
+                try {
+                    $conditionalAccessPolicies = @(Get-IACConditionalAccessPolicy)
+                }
+                catch {
+                    $conditionalAccessError = Get-IACConditionalAccessErrorMessage -ErrorRecord $_
+                    Write-Warning "Conditional Access policies were not checked. $conditionalAccessError"
+                }
+            }
+
+            if ($null -eq $conditionalAccessError) {
+                $conditionalAccessPaths = [ordered]@{ ([string]$groupId) = 'Direct' }
+                foreach ($parentId in $parentGroupMap.Keys) {
+                    if (-not $conditionalAccessPaths.Contains([string]$parentId)) {
+                        $conditionalAccessPaths[[string]$parentId] = $parentGroupMap[$parentId]
+                    }
+                }
+
+                $matchedPolicies = [System.Collections.Generic.List[object]]::new()
+                $allUsersOnlyCount = 0
+                foreach ($policy in $conditionalAccessPolicies) {
+                    $match = Resolve-IACConditionalAccessGroupMatch -Policy $policy -GroupPaths $conditionalAccessPaths
+                    if ($null -eq $match) { continue }
+                    if ($match.ViaAllUsersOnly) {
+                        $allUsersOnlyCount++
+                        continue
+                    }
+                    $matchedPolicies.Add([PSCustomObject]@{
+                            displayName      = [string]$policy.displayName
+                            id               = [string]$policy.id
+                            PolicyName       = [string]$policy.displayName
+                            State            = Get-IACConditionalAccessStateLabel -State ([string]$policy.state)
+                            Controls         = Get-IACConditionalAccessControlSummary -Policy $policy
+                            AssignmentReason = Get-IACConditionalAccessAssignmentReason -Match $match -DirectGroupId $groupId -ParentGroupMap $parentGroupMap
+                        })
+                }
+                $conditionalAccessItems = @($matchedPolicies | Sort-Object PolicyName)
+                if ($allUsersOnlyCount -gt 0) {
+                    $allUsersText = if ($allUsersOnlyCount -eq 1) { 'policy targets All users and does not' } else { 'policies target All users and do not' }
+                    $conditionalAccessNote = "$allUsersOnlyCount more $allUsersText exclude this group, so they also cover its members. Option 19 lists them."
+                }
+            }
+        }
 
         # Apply scope tag filter if specified
         if ($ScopeTagFilter) {
@@ -264,6 +324,16 @@ function Get-IntuneGroupAssignment {
             if ($section.GetName) { $sectionParams.GetName = $section.GetName }
             Show-CategoryResultTable @sectionParams
         }
+        if (-not $SkipConditionalAccess) {
+            $conditionalAccessEmpty = if ($conditionalAccessError) {
+                'Conditional Access policies were not checked; see the warning above.'
+            }
+            else {
+                'No Conditional Access Policies found for this group.'
+            }
+            Show-IACConditionalAccessResultTable -Title 'Conditional Access Policies' -Items $conditionalAccessItems `
+                -EmptyMessage $conditionalAccessEmpty -Note $conditionalAccessNote
+        }
 
         # Add to export data: the Group row first, then categories in the legacy CSV order
         # (Endpoint Security after the Windows 365 categories, the app buckets last).
@@ -294,6 +364,17 @@ function Get-IntuneGroupAssignment {
         foreach ($batch in $exportBatches) {
             $batchCategories = foreach ($id in $batch.Ids) { $categories | Where-Object { $_.Id -eq $id } }
             Add-CategoryExportData -ExportData $exportData -Categories $batchCategories -Buckets $relevantPolicies -AssignmentReason $batch.Reason -AdditionalProperties $groupExportProperties
+        }
+
+        if ($conditionalAccessItems.Count -gt 0) {
+            $firstConditionalAccessRow = $exportData.Count
+            Add-ExportData -ExportData $exportData -Category 'Conditional Access Policy' -Items $conditionalAccessItems `
+                -AssignmentReason { param($item) "$($item.AssignmentReason) (State: $($item.State); Controls: $($item.Controls))" } `
+                -AdditionalProperties $groupExportProperties
+            # Conditional Access policies have no Intune scope tags; Add-ExportData would say Default.
+            for ($rowIndex = $firstConditionalAccessRow; $rowIndex -lt $exportData.Count; $rowIndex++) {
+                $exportData[$rowIndex].ScopeTags = 'N/A'
+            }
         }
     }
 
