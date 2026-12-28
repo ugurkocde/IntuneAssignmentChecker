@@ -16,6 +16,9 @@ BeforeAll {
 
     . (Join-Path $moduleRoot 'Private/Invoke-IACGraphRequest.ps1')
     . (Join-Path $moduleRoot 'Private/ConvertTo-IACCsvSafeValue.ps1')
+    . (Join-Path $moduleRoot 'Private/Export-PolicyData.ps1')
+    . (Join-Path $moduleRoot 'Private/Export-ResultsIfRequested.ps1')
+    . (Join-Path $moduleRoot 'Private/Show-SaveFileDialog.ps1')
     . (Join-Path $moduleRoot 'Private/ConvertTo-IntuneGroupInfo.ps1')
     . (Join-Path $moduleRoot 'Private/Get-GroupInfo.ps1')
     . (Join-Path $moduleRoot 'Private/Get-TransitiveGroupMembership.ps1')
@@ -361,7 +364,7 @@ Describe 'Get-IntuneConditionalAccessAssignment' {
         $script:Policies = @(New-TestCaPolicy -Name '=HYPERLINK("x")' -IncludeGroups $script:GroupId)
         $path = Join-Path $TestDrive 'ca.csv'
 
-        Get-IntuneConditionalAccessAssignment -GroupNames '!Mgmt.Exemption' -ExportPath $path
+        Get-IntuneConditionalAccessAssignment -GroupNames '!Mgmt.Exemption' -ExportToCSV -ExportPath $path
 
         $csv = @(Import-Csv -LiteralPath $path)
         $csv.Count | Should -Be 1
@@ -370,11 +373,31 @@ Describe 'Get-IntuneConditionalAccessAssignment' {
         $csv[0].Result | Should -Be 'Included'
     }
 
+    It 'uses the shared export prompt when -ExportToCSV is not passed' {
+        $script:Policies = @(New-TestCaPolicy -Name 'Block legacy auth' -IncludeGroups $script:GroupId)
+        $path = Join-Path $TestDrive 'not-requested.csv'
+        Mock Read-Host { 'n' } -ParameterFilter { $Prompt -like '*export the results to CSV*' }
+
+        Get-IntuneConditionalAccessAssignment -GroupNames '!Mgmt.Exemption' -ExportPath $path
+
+        Should -Invoke Read-Host -Times 1 -Exactly -ParameterFilter { $Prompt -like '*export the results to CSV*' }
+        Test-Path -LiteralPath $path | Should -BeFalse
+    }
+
+    It 'does not prompt to export when -PassThru is used' {
+        $script:Policies = @(New-TestCaPolicy -Name 'Block legacy auth' -IncludeGroups $script:GroupId)
+
+        $rows = @(Get-IntuneConditionalAccessAssignment -GroupNames '!Mgmt.Exemption' -PassThru)
+
+        $rows.Count | Should -Be 1
+        Should -Invoke Read-Host -Times 0 -Exactly -ParameterFilter { $Prompt -like '*export the results to CSV*' }
+    }
+
     It 'does not create a CSV when nothing matches' {
         $script:Policies = @(New-TestCaPolicy -Name 'Unrelated' -IncludeGroups $script:OtherId)
         $path = Join-Path $TestDrive 'empty.csv'
 
-        Get-IntuneConditionalAccessAssignment -GroupNames '!Mgmt.Exemption' -ExportPath $path -WarningAction SilentlyContinue
+        Get-IntuneConditionalAccessAssignment -GroupNames '!Mgmt.Exemption' -ExportToCSV -ExportPath $path -WarningAction SilentlyContinue
 
         Test-Path -LiteralPath $path | Should -BeFalse
     }
@@ -397,11 +420,11 @@ Describe 'Conditional Access menu integration' {
     }
 
     It 'runs in parameter mode without prompting and leaves nested groups on by default' {
-        Invoke-IntuneAssignmentChecker -CheckConditionalAccess -GroupNames 'Exemption' -ExportPath ./ca.csv
+        Invoke-IntuneAssignmentChecker -CheckConditionalAccess -GroupNames 'Exemption' -ExportToCSV -ExportPath ./ca.csv
 
         Should -Invoke Read-Host -Times 0 -Exactly
         Should -Invoke Get-IntuneConditionalAccessAssignment -Times 1 -Exactly -ParameterFilter {
-            $GroupNames -eq 'Exemption' -and $ExportPath -eq './ca.csv' -and
+            $GroupNames -eq 'Exemption' -and $ExportToCSV -and $ExportPath -eq './ca.csv' -and
             -not $PesterBoundParameters.ContainsKey('IncludeNestedGroups') -and -not $IncludeAllUsersPolicies
         }
     }

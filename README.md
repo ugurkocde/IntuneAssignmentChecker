@@ -423,7 +423,7 @@ Invoke-IntuneAssignmentChecker -SearchSettingDeep -SettingKeyword "Telemetry" -E
 
 # Show which Conditional Access policies include or exclude a group (parent groups included)
 Get-IntuneConditionalAccessAssignment -GroupNames "CA Exclusions - Break Glass"
-Get-IntuneConditionalAccessAssignment -GroupNames "Finance, Sales" -IncludeAllUsersPolicies -ExportPath "C:\Temp\CAGroups.csv"
+Get-IntuneConditionalAccessAssignment -GroupNames "Finance, Sales" -IncludeAllUsersPolicies -ExportToCSV -ExportPath "C:\Temp\CAGroups.csv"
 
 # Return automation-friendly objects while retaining the normal console experience
 $records = Get-IntuneAllPolicies -PassThru
@@ -743,6 +743,7 @@ Running `IntuneAssignmentChecker` opens a menu-driven interface with the followi
   - Lists each Conditional Access policy that includes or excludes the group, with its state (On, Off, Report-only) and grant controls, such as Block access or Require MFA
   - Checks the groups that the group is nested in, because Conditional Access applies nested membership, and shows which group matched. A policy that both includes and excludes the group is reported as Excluded, because exclusion wins
   - Counts the policies that apply only because they target All users; answer Y, or use `-IncludeAllUsersPolicies`, to list them
+  - Supports CSV export, through the same export prompt as the other checks or with `-ExportToCSV` and an optional `-ExportPath`
   - Also available as `Get-IntuneConditionalAccessAssignment` or `Invoke-IntuneAssignmentChecker -CheckConditionalAccess -GroupNames <names>`; requires `Policy.Read.All`. The group check (option 2) shows the same policies in its Conditional Access Policies section
   - Only checks the users and groups conditions. Users who are excluded individually, and conditions such as apps, platforms and locations, are not evaluated
 

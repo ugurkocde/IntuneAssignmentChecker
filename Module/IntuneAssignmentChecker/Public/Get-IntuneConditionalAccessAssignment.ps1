@@ -26,8 +26,11 @@ function Get-IntuneConditionalAccessAssignment {
     .PARAMETER IncludeAllUsersPolicies
     Also lists policies that apply to the group only because they target All users.
 
+    .PARAMETER ExportToCSV
+    Exports the results to CSV. Without -ExportPath, asks for a path.
+
     .PARAMETER ExportPath
-    Optional CSV path for the results.
+    Optional destination for -ExportToCSV. When omitted, the export asks for a path.
 
     .PARAMETER PassThru
     Returns the result objects to the pipeline.
@@ -36,7 +39,7 @@ function Get-IntuneConditionalAccessAssignment {
     Get-IntuneConditionalAccessAssignment -GroupNames 'CA Exclusions - Break Glass'
 
     .EXAMPLE
-    Get-IntuneConditionalAccessAssignment -GroupNames 'Finance, Sales' -IncludeAllUsersPolicies -ExportPath ./ca-groups.csv
+    Get-IntuneConditionalAccessAssignment -GroupNames 'Finance, Sales' -IncludeAllUsersPolicies -ExportToCSV -ExportPath ./ca-groups.csv
 
     .EXAMPLE
     $rows = Get-IntuneConditionalAccessAssignment -GroupNames 12345678-1234-1234-1234-123456789012 -IncludeNestedGroups:$false -PassThru
@@ -51,6 +54,9 @@ function Get-IntuneConditionalAccessAssignment {
 
         [Parameter()]
         [switch]$IncludeAllUsersPolicies,
+
+        [Parameter()]
+        [switch]$ExportToCSV,
 
         [Parameter()]
         [string]$ExportPath,
@@ -163,25 +169,20 @@ function Get-IntuneConditionalAccessAssignment {
         foreach ($row in $sortedRows) { $results.Add($row) }
     }
 
-    if ($ExportPath) {
+    # Same export contract as the other search commands; Export-PolicyData makes the cells CSV-safe.
+    if ($results.Count -gt 0) {
         try {
-            if ($results.Count -gt 0) {
-                $results | ForEach-Object {
-                    $row = [ordered]@{}
-                    foreach ($property in $_.PSObject.Properties) {
-                        $row[$property.Name] = ConvertTo-IACCsvSafeValue -Value $property.Value
-                    }
-                    [PSCustomObject]$row
-                } | Export-Csv -LiteralPath $ExportPath -NoTypeInformation -Encoding utf8
-                Write-Host "Exported $($results.Count) rows to $ExportPath" -ForegroundColor Green
-            }
-            else {
-                Write-Warning 'No matching policies to export; CSV file not created.'
-            }
+            Export-ResultsIfRequested -ExportData ([System.Collections.ArrayList]@($results)) `
+                -DefaultFileName 'IntuneConditionalAccessAssignment.csv' `
+                -ForceExport:$ExportToCSV -CustomExportPath $ExportPath -ExportToCSV:$ExportToCSV `
+                -ParameterMode:($parameterMode -or $PassThru) -ErrorAction Stop
         }
         catch {
             Write-Error "Could not export Conditional Access results: $($_.Exception.Message)"
         }
+    }
+    elseif ($ExportToCSV) {
+        Write-Warning 'No matching policies to export; CSV file not created.'
     }
 
     if ($PassThru) { $results.ToArray() }

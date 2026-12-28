@@ -353,7 +353,12 @@ function Invoke-IntuneAssignmentChecker {
                     -ExportPath $ExportPath
             }
             '19' {
-                $caParams = @{}
+                # Export uses the shared contract: -ExportToCSV with optional -ExportPath, or the
+                # shared export prompt in the menu.
+                $caParams = @{
+                    ExportToCSV = $ExportToCSV
+                    ExportPath  = $ExportPath
+                }
                 if ($parameterMode) {
                     # The command prompts for groups when -GroupNames is blank, as option 2 does.
                     $caParams['GroupNames'] = $GroupNames
@@ -363,12 +368,6 @@ function Invoke-IntuneAssignmentChecker {
                     }
                     if ($IncludeAllUsersPolicies) {
                         $caParams['IncludeAllUsersPolicies'] = $true
-                    }
-                    if ($ExportPath) {
-                        $caParams['ExportPath'] = $ExportPath
-                    }
-                    elseif ($ExportToCSV) {
-                        Write-Warning 'Use -ExportPath with -CheckConditionalAccess to select a CSV destination.'
                     }
                 }
                 else {
@@ -382,10 +381,6 @@ function Invoke-IntuneAssignmentChecker {
                     $allUsersAnswer = Read-Host 'Also list policies that apply only because they target All users? (y/N)'
                     if ($allUsersAnswer -match '^(?i:y|yes)$') {
                         $caParams['IncludeAllUsersPolicies'] = $true
-                    }
-                    $caExportPath = Read-Host 'CSV export path (blank for none)'
-                    if (-not [string]::IsNullOrWhiteSpace($caExportPath)) {
-                        $caParams['ExportPath'] = $caExportPath
                     }
                 }
 
