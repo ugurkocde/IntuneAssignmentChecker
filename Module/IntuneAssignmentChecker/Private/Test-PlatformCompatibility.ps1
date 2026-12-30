@@ -15,26 +15,29 @@ function Test-PlatformCompatibility {
         return $true
     }
 
-    # Handle Settings Catalog comma-separated platforms (e.g. "windows10, macOS")
+    # Entra records enrolled devices as MacMDM, IPhone, IPad, AndroidForWork and similar,
+    # so the device OS is matched by pattern below.
+
+    # Handle Settings Catalog comma-separated platforms (e.g. "Windows, macOS")
     if ($policyPlatform -match ',') {
         $platforms = ($policyPlatform -split ',').Trim().ToLower()
-        switch ($DeviceOS) {
-            "Windows" { return [bool]($platforms | Where-Object { $_ -match "windows" }) }
-            "iOS"     { return [bool]($platforms | Where-Object { $_ -match "ios" }) }
-            "macOS"   { return [bool]($platforms | Where-Object { $_ -match "macos" }) }
-            "Android" { return [bool]($platforms | Where-Object { $_ -match "android" }) }
-            "Linux"   { return [bool]($platforms | Where-Object { $_ -match "linux" }) }
-            default   { return $true }
+        switch -Regex ($DeviceOS) {
+            "^Windows$" { return [bool]($platforms | Where-Object { $_ -match "windows" }) }
+            "^(iOS|iPadOS|iPhone|iPad)$" { return [bool]($platforms | Where-Object { $_ -match "ios" }) }
+            "^mac" { return [bool]($platforms | Where-Object { $_ -match "macos" }) }
+            "^Android" { return [bool]($platforms | Where-Object { $_ -match "android" }) }
+            "^Linux" { return [bool]($platforms | Where-Object { $_ -match "linux" }) }
+            default { return $true }
         }
     }
 
     # Single platform string matching
-    switch ($DeviceOS) {
-        "Windows" { return $policyPlatform -match "^Windows" }
-        "iOS"     { return $policyPlatform -match "iOS|iPadOS" }
-        "macOS"   { return $policyPlatform -eq "macOS" }
-        "Android" { return $policyPlatform -match "^Android" }
-        "Linux"   { return $policyPlatform -match "Linux" }
-        default   { return $true }
+    switch -Regex ($DeviceOS) {
+        "^Windows$" { return $policyPlatform -match "^Windows" }
+        "^(iOS|iPadOS|iPhone|iPad)$" { return $policyPlatform -match "iOS|iPadOS" }
+        "^mac" { return $policyPlatform -eq "macOS" }
+        "^Android" { return $policyPlatform -match "^Android" }
+        "^Linux" { return $policyPlatform -match "Linux" }
+        default { return $true }
     }
 }

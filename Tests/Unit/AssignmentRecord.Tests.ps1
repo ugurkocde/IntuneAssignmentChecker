@@ -99,7 +99,7 @@ Describe 'IntuneAssignmentChecker.AssignmentRecord' {
         $record.FilterName | Should -BeExactly 'Corporate Windows'
         $record.FilterRule | Should -Match deviceOwnership
         $record.ScopeTags | Should -Be @('Finance')
-        $record.Platform | Should -BeExactly windows10
+        $record.Platform | Should -BeExactly Windows
     }
 
     It 'selects visible records, applies subject context, and streams an empty result safely' {
