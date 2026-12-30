@@ -1,13 +1,16 @@
 function Show-CategoryResultTable {
     <#
     .SYNOPSIS
-        Renders one category result section as a fixed-width table.
+        Renders one category result section as a table.
     .DESCRIPTION
         Generalizes the table renderer that lived inside Get-IntuneGroupAssignment
         (Format-PolicyTable). Prints a Cyan section header, a Yellow column header,
-        one row per item with truncation, and reason-based row coloring:
+        one row per item, and reason-based row coloring:
         Inherited Exclusion = Magenta, Direct Exclusion = Red, Inherited = DarkYellow,
         everything else = White.
+        Policy names are always shown in full: the name column widens to fit the longest
+        one, and Platform and Scope Tags then shrink to their content to save space.
+        The other columns are still truncated.
     .PARAMETER Title
         Section title shown in the header block.
     .PARAMETER Items
@@ -61,17 +64,12 @@ function Show-CategoryResultTable {
         return
     }
 
-    # Create table header
-    $headerFormat = "{0,-40} {1,-15} {2,-20} {3,-30} {4,-35}" -f "Policy Name", "Platform", "Scope Tags", "ID", "Assignment"
-
-    Write-Host $headerFormat -ForegroundColor Yellow
-    Write-Host $tableSeparator -ForegroundColor Gray
-
-    # Display each item
-    foreach ($item in $Items) {
+    # Resolve every row first, because the column widths depend on the content
+    $nameWidth = 40
+    $platformWidth = "Platform".Length + 2
+    $scopeTagsWidth = "Scope Tags".Length + 2
+    $rows = foreach ($item in $Items) {
         $name = ConvertTo-IACConsoleSafeText (& $GetName $item)
-
-        if ($name.Length -gt 37) { $name = $name.Substring(0, 34) + "..." }
 
         $platform = Get-PolicyPlatform -Policy $item
         if ($platform -eq 'Unknown' -and $item.CategoryPlatform) { $platform = $item.CategoryPlatform }
@@ -86,7 +84,30 @@ function Show-CategoryResultTable {
         $assignment = ConvertTo-IACConsoleSafeText $(if ($item.AssignmentReason) { $item.AssignmentReason } else { "N/A" })
         if ($assignment.Length -gt 32) { $assignment = $assignment.Substring(0, 29) + "..." }
 
-        $rowFormat = "{0,-40} {1,-15} {2,-20} {3,-30} {4,-35}" -f $name, $platform, $scopeTags, $id, $assignment
+        $nameWidth = [Math]::Max($nameWidth, $name.Length + 2)
+        $platformWidth = [Math]::Max($platformWidth, $platform.Length + 2)
+        $scopeTagsWidth = [Math]::Max($scopeTagsWidth, $scopeTags.Length + 2)
+        @{ Name = $name; Platform = $platform; ScopeTags = $scopeTags; Id = $id; Assignment = $assignment }
+    }
+
+    # Keep the standard layout unless a long name needs the room
+    if ($nameWidth -le 40) {
+        $platformWidth = 15
+        $scopeTagsWidth = 20
+    }
+    $columnFormat = "{0,-$nameWidth} {1,-$platformWidth} {2,-$scopeTagsWidth} {3,-30} {4,-35}"
+
+    # Create table header
+    $headerFormat = $columnFormat -f "Policy Name", "Platform", "Scope Tags", "ID", "Assignment"
+
+    Write-Host $headerFormat -ForegroundColor Yellow
+    Write-Host $tableSeparator -ForegroundColor Gray
+
+    # Display each item
+    foreach ($row in $rows) {
+        $assignment = $row.Assignment
+        # Trailing padding would wrap onto an empty line in a narrow window
+        $rowFormat = ($columnFormat -f $row.Name, $row.Platform, $row.ScopeTags, $row.Id, $assignment).TrimEnd()
         if ($assignment -match "Inherited Exclusion") {
             Write-Host $rowFormat -ForegroundColor Magenta
         }
