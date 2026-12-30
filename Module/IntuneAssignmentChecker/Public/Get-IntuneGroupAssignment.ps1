@@ -229,17 +229,17 @@ function Get-IntuneGroupAssignment {
 
         $displaySections = @(
             @{ Title = 'Device Configurations'; Bucket = 'DeviceConfigs'; GetName = $nameFirst }
-            @{ Title = 'Imported Administrative Templates'; Bucket = 'ImportedAdministrativeTemplates'; GetName = $displayNameFirst }
+            @{ Title = 'Imported Administrative Templates'; DefaultPlatform = 'Windows'; Bucket = 'ImportedAdministrativeTemplates'; GetName = $displayNameFirst }
             @{ Title = 'Settings Catalog Policies'; Bucket = 'SettingsCatalog'; GetName = $nameFirst }
             @{ Title = 'Compliance Policies'; Bucket = 'CompliancePolicies'; GetName = $nameFirst }
             @{ Title = 'App Protection Policies'; Bucket = 'AppProtectionPolicies'; GetName = $displayNameOnly }
             @{ Title = 'App Configuration Policies'; Bucket = 'AppConfigurationPolicies'; GetName = $nameFirst }
-            @{ Title = 'Platform Scripts'; Bucket = 'PlatformScripts'; GetName = $nameFirst }
-            @{ Title = 'Proactive Remediation Scripts'; Bucket = 'HealthScripts'; GetName = $nameFirst }
-            @{ Title = 'Autopilot Deployment Profiles'; Bucket = 'DeploymentProfiles'; GetName = $displayNameFirst }
+            @{ Title = 'Platform Scripts'; DefaultPlatform = 'Windows'; Bucket = 'PlatformScripts'; GetName = $nameFirst }
+            @{ Title = 'Proactive Remediation Scripts'; DefaultPlatform = 'Windows'; Bucket = 'HealthScripts'; GetName = $nameFirst }
+            @{ Title = 'Autopilot Deployment Profiles'; DefaultPlatform = 'Windows'; Bucket = 'DeploymentProfiles'; GetName = $displayNameFirst }
             @{ Title = 'Enrollment Status Page Profiles'; Bucket = 'ESPProfiles'; GetName = $displayNameFirst }
-            @{ Title = 'Windows 365 Cloud PC Provisioning Policies'; Bucket = 'CloudPCProvisioningPolicies'; GetName = $displayNameFirst }
-            @{ Title = 'Windows 365 Cloud PC User Settings'; Bucket = 'CloudPCUserSettings'; GetName = $displayNameFirst }
+            @{ Title = 'Windows 365 Cloud PC Provisioning Policies'; DefaultPlatform = 'Windows'; Bucket = 'CloudPCProvisioningPolicies'; GetName = $displayNameFirst }
+            @{ Title = 'Windows 365 Cloud PC User Settings'; DefaultPlatform = 'Windows'; Bucket = 'CloudPCUserSettings'; GetName = $displayNameFirst }
             @{ Title = 'Required Apps'; Bucket = 'AppsRequired'; GetName = $displayNameOnly }
             @{ Title = 'Available Apps'; Bucket = 'AppsAvailable'; GetName = $displayNameOnly }
             @{ Title = 'Uninstall Apps'; Bucket = 'AppsUninstall'; GetName = $displayNameOnly }
@@ -262,6 +262,7 @@ function Get-IntuneGroupAssignment {
                 EmptyMessage = "No $($section.Title) found for this group."
             }
             if ($section.GetName) { $sectionParams.GetName = $section.GetName }
+            if ($section.DefaultPlatform) { $sectionParams.DefaultPlatform = $section.DefaultPlatform }
             Show-CategoryResultTable @sectionParams
         }
 

@@ -15,12 +15,13 @@ function Test-AppPlatformCompatibility {
     # Web apps and managed app bundles target any platform
     if ($typeLower -match "webapp") { return $true }
 
-    switch ($DeviceOS) {
-        "Windows" { return $typeLower -match "win32|windows|officesuite|microsoftstore|winget" }
-        "iOS"     { return $typeLower -match "ios|ipad|iphone" }
-        "macOS"   { return $typeLower -match "macos" }
-        "Android" { return $typeLower -match "android" }
-        "Linux"   { return $typeLower -match "linux" }
-        default   { return $true }
+    # Entra records enrolled devices as MacMDM, IPhone, IPad, AndroidForWork and similar
+    switch -Regex ($DeviceOS) {
+        "^Windows$" { return $typeLower -match "win32|windows|officesuite|microsoftstore|winget" }
+        "^(iOS|iPadOS|iPhone|iPad)$" { return $typeLower -match "ios|ipad|iphone" }
+        "^mac" { return $typeLower -match "macos" }
+        "^Android" { return $typeLower -match "android" }
+        "^Linux" { return $typeLower -match "linux" }
+        default { return $true }
     }
 }

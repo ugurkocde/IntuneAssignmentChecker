@@ -16,6 +16,9 @@ function Show-CategoryResultTable {
     .PARAMETER GetName
         Resolves the display name for one item. Defaults to displayName, then name,
         then "Unnamed Profile".
+    .PARAMETER DefaultPlatform
+        Platform shown when neither the item nor its category says which one it is for.
+        Used for sections that only exist for one platform.
     .PARAMETER EmptyMessage
         Message shown when the section has no items. Defaults to "No <Title> found."
     #>
@@ -31,6 +34,9 @@ function Show-CategoryResultTable {
 
         [Parameter(Mandatory = $false)]
         [scriptblock]$GetName,
+
+        [Parameter(Mandatory = $false)]
+        [string]$DefaultPlatform,
 
         [Parameter(Mandatory = $false)]
         [string]$EmptyMessage
@@ -74,8 +80,12 @@ function Show-CategoryResultTable {
         if ($name.Length -gt 37) { $name = $name.Substring(0, 34) + "..." }
 
         $platform = Get-PolicyPlatform -Policy $item
-        if ($platform -eq 'Unknown' -and $item.CategoryPlatform) { $platform = $item.CategoryPlatform }
-        if ($platform.Length -gt 12) { $platform = $platform.Substring(0, 9) + "..." }
+        if ($platform -eq 'Unknown') {
+            if ($item.CategoryPlatform) { $platform = $item.CategoryPlatform }
+            elseif ($DefaultPlatform) { $platform = $DefaultPlatform }
+        }
+        $platform = ConvertTo-IACConsoleSafeText $platform
+        if ($platform.Length -gt 14) { $platform = $platform.Substring(0, 11) + "..." }
 
         $scopeTags = ConvertTo-IACConsoleSafeText (Get-ScopeTagNames -ScopeTagIds $item.roleScopeTagIds -ScopeTagLookup $script:ScopeTagLookup)
         if ($scopeTags.Length -gt 17) { $scopeTags = $scopeTags.Substring(0, 14) + "..." }

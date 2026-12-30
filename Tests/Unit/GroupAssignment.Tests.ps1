@@ -127,6 +127,25 @@ Describe 'Show-CategoryResultTable' {
         @($script:consoleLines | Where-Object { $_ -like 'White|Unnamed Profile *' }).Count | Should -Be 1
     }
 
+    It 'shows the platforms of a Settings Catalog policy' {
+        # Graph returns these policies without an @odata.type
+        $items = @([PSCustomObject]@{ id = 'p1'; name = 'Policy'; platforms = 'windows10,macOS'; AssignmentReason = 'Direct Assignment' })
+        Show-CategoryResultTable -Title 'Settings Catalog Policies' -Items $items
+
+        @($script:consoleLines | Where-Object { $_ -like 'White|Policy * Windows, macOS *' }).Count | Should -Be 1
+    }
+
+    It 'uses the default platform only when the item and its category do not say' {
+        $items = @(
+            [PSCustomObject]@{ id = 'p1'; displayName = 'PowerShell'; AssignmentReason = 'Direct Assignment' }
+            [PSCustomObject]@{ id = 'p2'; displayName = 'Shell'; CategoryPlatform = 'macOS'; AssignmentReason = 'Direct Assignment' }
+        )
+        Show-CategoryResultTable -Title 'Platform Scripts' -Items $items -DefaultPlatform 'Windows'
+
+        @($script:consoleLines | Where-Object { $_ -like 'White|PowerShell * Windows *' }).Count | Should -Be 1
+        @($script:consoleLines | Where-Object { $_ -like 'White|Shell * macOS *' }).Count | Should -Be 1
+    }
+
     It 'never writes terminal escape sequences from tenant-controlled text' {
         $esc = [string][char]27
         $items = @([PSCustomObject]@{ id = "p1$esc[2J"; displayName = "Evil$esc]0;owned"; AssignmentReason = "Direct$esc[31m"; roleScopeTagIds = @() })
@@ -523,7 +542,7 @@ Describe 'Get-IntuneGroupAssignment' {
         }
     }
 
-    It 'shows macOS and the existing Windows platform value in the same Platform Scripts section' {
+    It 'shows macOS and Windows in the same Platform Scripts section' {
         $script:consoleLines = [System.Collections.Generic.List[string]]::new()
         Mock Write-Host { $script:consoleLines.Add([string]$Object) }
         Mock Read-Host { 'n' }
@@ -543,7 +562,7 @@ Describe 'Get-IntuneGroupAssignment' {
 
         $sectionHeader = $script:consoleLines.IndexOf('------- Platform Scripts -------')
         $sectionHeader | Should -BeGreaterOrEqual 0
-        $script:consoleLines[$sectionHeader + 4] | Should -Match '^Windows Script\s+Unknown\s'
+        $script:consoleLines[$sectionHeader + 4] | Should -Match '^Windows Script\s+Windows\s'
         $script:consoleLines[$sectionHeader + 5] | Should -Match '^Mac Script\s+macOS\s'
         Should -Invoke Read-Host -Exactly 1 -ParameterFilter { $Prompt -eq 'Include assignments inherited from parent groups? (y/n)' }
     }

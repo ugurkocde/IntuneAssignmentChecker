@@ -297,6 +297,50 @@ Describe 'Get-IntuneDeviceAssignment' {
         $rows[1].AssignmentReason | Should -BeExactly 'All Devices'
     }
 
+    Context 'Settings Catalog platform filter' {
+        BeforeEach {
+            Mock Get-IntuneEntities {
+                if ($EntityType -ne 'configurationPolicies') { return @() }
+                # Graph returns these policies without an @odata.type
+                @(
+                    [PSCustomObject]@{ id = 'win'; name = 'Windows policy'; platforms = 'windows10' }
+                    [PSCustomObject]@{ id = 'mac'; name = 'Mac policy'; platforms = 'macOS' }
+                    [PSCustomObject]@{ id = 'ios'; name = 'iOS policy'; platforms = 'iOS' }
+                    [PSCustomObject]@{ id = 'apple'; name = 'Apple policy'; platforms = 'iOS,macOS' }
+                    [PSCustomObject]@{ id = 'and'; name = 'Android policy'; platforms = 'androidEnterprise' }
+                    [PSCustomObject]@{ id = 'aosp'; name = 'AOSP policy'; platforms = 'aosp' }
+                    [PSCustomObject]@{ id = 'lin'; name = 'Linux policy'; platforms = 'linux' }
+                    [PSCustomObject]@{ id = 'none'; name = 'No platform'; platforms = 'none' }
+                    [PSCustomObject]@{ id = 'missing'; name = 'Missing platform' }
+                )
+            }
+            Mock Get-IntuneAssignments { @([PSCustomObject]@{ Reason = 'All Devices'; GroupId = $null; FilterId = $null; FilterType = $null }) }
+            Mock Get-DeviceInfo {
+                @{ Id = 'dev-1'; DisplayName = $DeviceName; OperatingSystem = $script:entraOS; Success = $true; MultipleFound = $false; AllDevices = $null }
+            }
+        }
+
+        It 'lists only policies that can apply to a device recorded as "<OS>"' -TestCases @(
+            @{ OS = 'Windows'; Expected = @('win', 'none', 'missing') }
+            @{ OS = 'macOS'; Expected = @('mac', 'apple', 'none', 'missing') }
+            @{ OS = 'MacMDM'; Expected = @('mac', 'apple', 'none', 'missing') }
+            @{ OS = 'IPhone'; Expected = @('ios', 'apple', 'none', 'missing') }
+            @{ OS = 'IPad'; Expected = @('ios', 'apple', 'none', 'missing') }
+            @{ OS = 'AndroidForWork'; Expected = @('and', 'aosp', 'none', 'missing') }
+            @{ OS = 'Linux'; Expected = @('lin', 'none', 'missing') }
+            @{ OS = 'SomethingNew'; Expected = @('win', 'mac', 'ios', 'apple', 'and', 'aosp', 'lin', 'none', 'missing') }
+            @{ OS = $null; Expected = @('win', 'mac', 'ios', 'apple', 'and', 'aosp', 'lin', 'none', 'missing') }
+        ) {
+            param($OS, $Expected)
+            $script:entraOS = $OS
+            Get-IntuneDeviceAssignment -DeviceNames 'DEV-1'
+
+            $ids = @($script:capturedExport | Where-Object { $_.Category -eq 'Settings Catalog Policy' } |
+                    ForEach-Object { $_.Item -replace '^.*\(ID: (.+)\)$', '$1' })
+            $ids | Should -Be $Expected
+        }
+    }
+
     Context 'Windows-conditional categories' {
         It 'fetches Imported Administrative Templates, Autopilot, ESP and Windows 365 categories for a Windows device' {
             Get-IntuneDeviceAssignment -DeviceNames 'PC-1'

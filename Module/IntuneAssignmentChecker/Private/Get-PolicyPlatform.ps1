@@ -5,10 +5,32 @@ function Get-PolicyPlatform {
         [PSObject]$Policy
     )
 
+    # Settings Catalog style policies list their platforms ("windows10", "iOS,macOS").
+    # Read only when the type does not settle it: other policies have no such property.
+    function Get-ListedPlatform {
+        param($Platforms)
+        $names = foreach ($value in ("$Platforms" -split '[,\s]+')) {
+            switch -Regex ($value) {
+                '^$|^none$|^unknownFutureValue$' { break }
+                '^windows' { "Windows"; break }
+                '^iOS$' { "iOS/iPadOS"; break }
+                '^androidEnterprise$' { "Android Enterprise"; break }
+                '^android$' { "Android"; break }
+                '^aosp$' { "Android (AOSP)"; break }
+                '^linux$' { "Linux"; break }
+                default { $value }
+            }
+        }
+        return (@($names | Select-Object -Unique) -join ", ")
+    }
+
     # Get the platform based on the @odata.type
     $odataType = $Policy.'@odata.type'
 
     if ($null -eq $odataType) {
+        # Graph omits @odata.type for Settings Catalog policies
+        $listedPlatforms = Get-ListedPlatform -Platforms $Policy.platforms
+        if ($listedPlatforms) { return $listedPlatforms }
         return "Unknown"
     }
 
@@ -56,8 +78,9 @@ function Get-PolicyPlatform {
         }
         default {
             # For Settings Catalog and other generic types, try to determine from other properties
-            if ($Policy.platforms) {
-                return $Policy.platforms -join ", "
+            $listedPlatforms = Get-ListedPlatform -Platforms $Policy.platforms
+            if ($listedPlatforms) {
+                return $listedPlatforms
             }
             elseif ($Policy.technologies) {
                 # Settings catalog might have technologies property
