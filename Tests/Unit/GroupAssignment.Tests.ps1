@@ -143,13 +143,27 @@ Describe 'Show-CategoryResultTable' {
         @($script:consoleLines | Where-Object { $_ -like 'White|Preferred *' }).Count | Should -Be 1
     }
 
-    It 'truncates long values exactly like the legacy table' {
-        $longName = 'A' * 50
-        $items = @([PSCustomObject]@{ id = 'p1'; displayName = $longName; AssignmentReason = 'Direct Assignment' })
+    It 'shows long policy names in full and keeps the columns aligned' {
+        $longName = 'A' * 70
+        $items = @(
+            [PSCustomObject]@{ id = 'p1'; displayName = $longName; AssignmentReason = 'Direct Assignment' }
+            [PSCustomObject]@{ id = 'p2'; displayName = 'Short'; AssignmentReason = 'Direct Assignment' }
+        )
         Show-CategoryResultTable -Title 'Policies' -Items $items
 
-        $expectedName = ('A' * 34) + '...'
-        @($script:consoleLines | Where-Object { $_ -like "White|$expectedName *" }).Count | Should -Be 1
+        $header = @($script:consoleLines | Where-Object { $_ -like 'Yellow|*' })[0] -replace '^Yellow\|'
+        $rows = @($script:consoleLines | Where-Object { $_ -like 'White|*' }) -replace '^White\|'
+        $rows[0] | Should -BeLike "$longName *"
+        $rows[0].IndexOf('p1') | Should -Be $header.IndexOf('ID')
+        $rows[1].IndexOf('p2') | Should -Be $header.IndexOf('ID')
+        $rows | ForEach-Object { $_.IndexOf('Direct Assignment') | Should -Be $header.IndexOf('Assignment') }
+    }
+
+    It 'still truncates long IDs' {
+        $items = @([PSCustomObject]@{ id = '11111111-1111-1111-1111-111111111111'; displayName = 'Policy'; AssignmentReason = 'Direct Assignment' })
+        Show-CategoryResultTable -Title 'Policies' -Items $items
+
+        @($script:consoleLines | Where-Object { $_ -like 'White|Policy *11111111-1111-1111-1111-... *' }).Count | Should -Be 1
     }
 }
 
